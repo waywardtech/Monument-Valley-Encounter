@@ -1,14 +1,26 @@
 import * as THREE from 'three';
 import { TerrainSystem } from '../geo/TerrainSystem';
 
+interface PatrolJeep {
+  group: THREE.Group;
+  beacon: THREE.Mesh;
+  angle: number;
+  speedRad: number;
+  radius: number;
+}
+
 export class MilitaryPerimeter {
   public group = new THREE.Group();
   private searchlights: THREE.Mesh[] = [];
+  private patrolJeeps: PatrolJeep[] = [];
+  private terrainRef: TerrainSystem;
 
   constructor(terrain: TerrainSystem) {
+    this.terrainRef = terrain;
     const R = terrain.meta.perimeterRadiusM;
     this.buildFenceRing(terrain, R);
     this.buildRoadCheckpoints(terrain);
+    this.buildPatrolJeeps(R);
   }
 
   private buildFenceRing(terrain: TerrainSystem, radius: number): void {
@@ -142,7 +154,58 @@ export class MilitaryPerimeter {
     }
   }
 
-  public update(elapsed: number, sunY: number): void {
+  private buildPatrolJeeps(perimeterRadius: number): void {
+    const olive = new THREE.MeshStandardMaterial({ color: 0x454f34, roughness: 0.85 });
+    const darkTire = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xf4f1e6 });
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff0b8 });
+
+    for (let i = 0; i < 6; i++) {
+      const jeep = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.72, 3.45), olive);
+      body.position.y = 0.72;
+      const hoodStar = new THREE.Mesh(new THREE.CircleGeometry(0.24, 5), starMat);
+      hoodStar.rotation.x = -Math.PI / 2;
+      hoodStar.position.set(0, 1.09, 0.95);
+      const ws = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.55, 0.08), olive);
+      ws.position.set(0, 1.32, 0.35);
+      const rollbar = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.08, 0.08), olive);
+      rollbar.position.set(0, 1.75, -0.55);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), beaconMat.clone());
+      beacon.position.set(0, 1.9, -0.55);
+      const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), darkTire);
+      spare.rotation.x = Math.PI / 2;
+      spare.position.set(0, 0.85, -1.8);
+
+      for (const sx of [-0.55, 0.55]) {
+        const hl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), hlMat);
+        hl.position.set(sx, 0.82, 1.74);
+        jeep.add(hl);
+      }
+      for (const wx of [-0.85, 0.85]) {
+        for (const wz of [-1.15, 1.15]) {
+          const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 12), darkTire);
+          w.rotation.z = Math.PI / 2;
+          w.position.set(wx, 0.38, wz);
+          jeep.add(w);
+        }
+      }
+      jeep.add(body, hoodStar, ws, rollbar, beacon, spare);
+      this.group.add(jeep);
+
+      const dir = i % 2 === 0 ? 1 : -1;
+      this.patrolJeeps.push({
+        group: jeep,
+        beacon,
+        angle: (i / 6) * Math.PI * 2,
+        speedRad: dir * (13.0 / (perimeterRadius - 32)),
+        radius: perimeterRadius - 32,
+      });
+    }
+  }
+
+  public update(elapsed: number, sunY: number, dt = 0.016): void {
     const nightVis = THREE.MathUtils.clamp(1.0 - (sunY + 0.05) * 4.5, 0, 1);
     for (let i = 0; i < this.searchlights.length; i++) {
       const b = this.searchlights[i];
@@ -151,6 +214,19 @@ export class MilitaryPerimeter {
         b.rotation.y = Math.sin(elapsed * 0.45 + i * 1.7) * 1.1;
         (b.material as THREE.MeshBasicMaterial).opacity = 0.16 * nightVis;
       }
+    }
+
+    // Update patrolling U.S. Army Jeeps around the perimeter fence
+    for (let i = 0; i < this.patrolJeeps.length; i++) {
+      const j = this.patrolJeeps[i];
+      j.angle += j.speedRad * dt;
+      const x = Math.cos(j.angle) * j.radius;
+      const z = Math.sin(j.angle) * j.radius;
+      const y = this.terrainRef.getHeight(x, z);
+      j.group.position.set(x, y, z);
+      const tangentYaw = Math.atan2(-Math.sin(j.angle) * Math.sign(j.speedRad), Math.cos(j.angle) * Math.sign(j.speedRad));
+      j.group.rotation.y = tangentYaw;
+      j.beacon.visible = Math.sin(elapsed * 10 + i * 2) > 0;
     }
   }
 }

@@ -33,6 +33,7 @@ class MonumentValleyApp {
   private ufo!: UfoEncounter;
   private mapOpen = false;
   private exhaustTimer = 0;
+  private gpPrevButtons: boolean[] = [];
 
   private camMode: CamMode = 'chase';
   private camPosSmooth = new THREE.Vector3();
@@ -461,16 +462,58 @@ class MonumentValleyApp {
     this.$('radio-sig-fill').style.background = ufoStatus.proximity > 0.3 ? '#ff5c5c' : '#6ef0d7';
   }
 
+  private pollGamepad(): InputState {
+    const merged: InputState = { ...this.input, analogSteer: 0 };
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = pads.find((p) => p && p.connected);
+    if (!gp) return merged;
+
+    const ax = gp.axes[0] || 0;
+    if (Math.abs(ax) > 0.12) merged.analogSteer = -THREE.MathUtils.clamp(ax, -1, 1);
+    const rt = gp.buttons[7]?.value ?? 0;
+    const lt = gp.buttons[6]?.value ?? 0;
+    if (rt > 0.15) merged.forward = true;
+    if (lt > 0.15) merged.backward = true;
+    if (gp.buttons[0]?.pressed) merged.handbrake = true;
+
+    const justPressed = (idx: number) => {
+      const down = !!gp.buttons[idx]?.pressed;
+      const was = !!this.gpPrevButtons[idx];
+      this.gpPrevButtons[idx] = down;
+      return down && !was;
+    };
+
+    if (justPressed(1)) this.toggleMap();
+    if (justPressed(2)) this.roadster.startSpareSwap();
+    if (justPressed(3)) this.cycleCamera();
+    if (justPressed(4)) {
+      this.audio.frequency = Math.max(540, this.audio.frequency - 20);
+      this.$<HTMLInputElement>('radio-slider').value = String(this.audio.frequency);
+      this.audio.triggerTuningStatic();
+    }
+    if (justPressed(5)) {
+      this.audio.frequency = Math.min(1350, this.audio.frequency + 20);
+      this.$<HTMLInputElement>('radio-slider').value = String(this.audio.frequency);
+      this.audio.triggerTuningStatic();
+    }
+    if (justPressed(9)) {
+      this.ufo.triggerNow(this.roadster.position);
+      this.showBanner('UNIDENTIFIED FLYING OBJECT INBOUND — EVADE THE BEAM!', 'ufo', 4500);
+    }
+    return merged;
+  }
+
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;
 
     if (!this.paused) {
-      this.roadster.update(dt, this.input, this.terrain);
+      const activeInput = this.pollGamepad();
+      this.roadster.update(dt, activeInput, this.terrain);
       const ufoStatus = this.ufo.update(dt, this.elapsed, this.roadster, this.terrain);
       this.atmosphere.update(dt, this.roadster.position, this.elapsed, this.scene);
-      this.perimeter.update(this.elapsed, this.atmosphere.sunDir.y);
+      this.perimeter.update(this.elapsed, this.atmosphere.sunDir.y, dt);
       this.wildlife.update(dt, this.elapsed, this.roadster.position, this.terrain);
 
       // Emit realistic 1950s V8 dual-pipe exhaust smoke while engine is running!

@@ -8,6 +8,7 @@ export interface InputState {
   left: boolean;
   right: boolean;
   handbrake: boolean;
+  analogSteer?: number; // -1 (right) to +1 (left)
 }
 
 export interface RoadsterEvents {
@@ -61,6 +62,9 @@ export class Roadster {
   private wheelMeshes: THREE.Object3D[] = [];
   private frontWheelPivots: THREE.Object3D[] = [];
   private steeringWheel!: THREE.Object3D;
+  private speedoNeedle!: THREE.Object3D;
+  private tachNeedle!: THREE.Object3D;
+  private gearStick!: THREE.Object3D;
   private headlightMeshes: THREE.Mesh[] = [];
   private taillightMeshes: THREE.Mesh[] = [];
   private dashGlowMat!: THREE.MeshStandardMaterial;
@@ -210,12 +214,67 @@ export class Roadster {
     seatBack.rotation.x = -0.18;
     this.bodyGroup.add(seatBase, seatBack);
 
-    // Dashboard & glowing instrument cluster
+    // Dashboard & glowing 3D analog instrument cluster (Speedometer + Tachometer with live needles!)
     const dash = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.26, 0.36), bodyPaint);
     dash.position.set(0, 0.96, 0.46);
     const dashPanel = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.14, 0.04), this.dashGlowMat);
     dashPanel.position.set(0, 0.98, 0.28);
-    this.bodyGroup.add(dash, dashPanel);
+
+    const dialFaceMat = new THREE.MeshStandardMaterial({
+      color: 0x0d1514,
+      emissive: 0x268274,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+    });
+    const needleMat = new THREE.MeshBasicMaterial({ color: 0xff4526 });
+    const makeAnalogDial = (xPos: number) => {
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.01, 8, 20), chrome);
+      bezel.position.set(xPos, 0.99, 0.258);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.062, 20), dialFaceMat);
+      face.position.set(xPos, 0.99, 0.255);
+      face.rotation.y = Math.PI;
+      const pivot = new THREE.Group();
+      pivot.position.set(xPos, 0.99, 0.25);
+      const pin = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.052, 0.006), needleMat);
+      pin.position.y = 0.022;
+      pivot.add(pin);
+      this.bodyGroup.add(bezel, face, pivot);
+      return pivot;
+    };
+    this.speedoNeedle = makeAnalogDial(0.46);
+    this.tachNeedle = makeAnalogDial(0.30);
+
+    // Chrome floor shifter that moves with gear shifts
+    this.gearStick = new THREE.Group();
+    this.gearStick.position.set(0.04, 0.72, 0.06);
+    const stickShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.34, 8), chrome);
+    stickShaft.position.y = 0.17;
+    const stickKnob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), creamPaint);
+    stickKnob.position.y = 0.35;
+    this.gearStick.add(stickShaft, stickKnob);
+
+    // Sculpted chrome bumperettes & grille teeth + curved fender eyebrows
+    for (const gx of [-0.48, -0.24, 0, 0.24, 0.48]) {
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.09), chrome);
+      tooth.position.set(gx, 0.68, 2.34);
+      this.bodyGroup.add(tooth);
+    }
+    for (const bx of [-0.52, 0.52]) {
+      const bFront = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.14), chrome);
+      bFront.position.set(bx, 0.48, 2.48);
+      const bRear = bFront.clone();
+      bRear.position.z = -2.48;
+      this.bodyGroup.add(bFront, bRear);
+    }
+    for (const sx of [-0.68, 0.68]) {
+      const hoodBrow = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.34, 14, 1, true, 0, Math.PI), bodyPaint);
+      hoodBrow.rotation.x = Math.PI / 2;
+      hoodBrow.rotation.z = Math.PI / 2;
+      hoodBrow.position.set(sx, 0.80, 2.24);
+      this.bodyGroup.add(hoodBrow);
+    }
+
+    this.bodyGroup.add(dash, dashPanel, this.gearStick);
 
     // Steering wheel (left-hand drive)
     const wheelPivot = new THREE.Group();
@@ -246,8 +305,26 @@ export class Roadster {
     const sideMirror = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 12), chrome);
     sideMirror.rotation.x = Math.PI / 2;
     sideMirror.position.set(0.95, 1.04, 0.65);
-    const plateMat = new THREE.MeshStandardMaterial({ color: 0xe6b83a, roughness: 0.45, metalness: 0.2 });
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.02), plateMat);
+    // Textured authentic "ARIZONA 1957" rear license plate
+    const plateCanvas = document.createElement('canvas');
+    plateCanvas.width = 256;
+    plateCanvas.height = 128;
+    const pctx = plateCanvas.getContext('2d')!;
+    pctx.fillStyle = '#e8b938';
+    pctx.fillRect(0, 0, 256, 128);
+    pctx.strokeStyle = '#1b2028';
+    pctx.lineWidth = 8;
+    pctx.strokeRect(6, 6, 244, 116);
+    pctx.fillStyle = '#1b2028';
+    pctx.font = 'bold 22px sans-serif';
+    pctx.textAlign = 'center';
+    pctx.fillText('ARIZONA 57', 128, 36);
+    pctx.font = 'bold 54px monospace';
+    pctx.fillText('MV-1957', 128, 98);
+    const plateTex = new THREE.CanvasTexture(plateCanvas);
+    plateTex.colorSpace = THREE.SRGBColorSpace;
+    const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.4, metalness: 0.25 });
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.02), plateMat);
     plate.position.set(0, 0.56, -2.35);
     this.bodyGroup.add(wsFrame, wsGlass, pillarL, pillarR, rvMirror, sideMirror, plate);
 
@@ -444,8 +521,9 @@ export class Roadster {
     this.currentSurface = terrain.getSurface(this.position.x, this.position.z);
     const blownCount = this.tires.filter((t) => t <= 0).length;
 
-    // Steering input
-    const targetSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    // Steering input (keyboard or analog gamepad stick)
+    const keySteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const targetSteer = input.analogSteer && Math.abs(input.analogSteer) > 0.05 ? input.analogSteer : keySteer;
     const steerLimit = 0.56 / (1 + Math.abs(this.speedMps) * 0.032);
     this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer * steerLimit, clampedDt * 8.0);
     this.steeringWheel.rotation.z = -this.steerAngle * 3.8;
@@ -652,6 +730,16 @@ export class Roadster {
     this.group.rotation.y = this.yaw;
     this.group.rotation.x = this.pitch;
     this.group.rotation.z = this.roll;
+
+    // Animate live 3D cockpit speedometer, tachometer needles & gear shifter!
+    const speedFrac = THREE.MathUtils.clamp(this.getSpeedMph() / 110, 0, 1);
+    const rpmFrac = THREE.MathUtils.clamp(this.rpm / 5600, 0, 1);
+    this.speedoNeedle.rotation.z = 2.1 - speedFrac * 4.2;
+    this.tachNeedle.rotation.z = 2.1 - rpmFrac * 4.2;
+    const targetStickX = this.gearDisplay === 'R' ? -0.22 : this.gearDisplay === 'N' ? 0 : (this.currentGear % 2 === 1 ? 0.2 : -0.18);
+    const targetStickZ = this.currentGear >= 3 ? -0.14 : 0.1;
+    this.gearStick.rotation.x = THREE.MathUtils.lerp(this.gearStick.rotation.x, targetStickX, dt * 10);
+    this.gearStick.rotation.z = THREE.MathUtils.lerp(this.gearStick.rotation.z, targetStickZ, dt * 10);
 
     // Wheel spin & front wheel steering
     this.wheelSpin += (this.speedMps / 0.36) * dt;

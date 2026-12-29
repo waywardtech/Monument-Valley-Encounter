@@ -15,7 +15,7 @@ export const STATIONS: RadioStation[] = [
     freq: 600,
     callsign: 'KCLS Flagstaff',
     label: 'KCLS Flagstaff • 50s Country',
-    audioUrl: '/audio/kcls_country.mp3',
+    audioUrl: './audio/kcls_country.mp3',
     style: 'country',
     txDir: new THREE.Vector3(-0.7, 0.04, 0.7).normalize(),
   },
@@ -23,7 +23,7 @@ export const STATIONS: RadioStation[] = [
     freq: 770,
     callsign: 'KOB Albuquerque',
     label: 'KOB Albuquerque • Rockabilly',
-    audioUrl: '/audio/kob_rockabilly.mp3',
+    audioUrl: './audio/kob_rockabilly.mp3',
     style: 'rockabilly',
     txDir: new THREE.Vector3(0.75, 0.04, 0.65).normalize(),
   },
@@ -31,7 +31,7 @@ export const STATIONS: RadioStation[] = [
     freq: 1160,
     callsign: 'KSL Salt Lake',
     label: 'KSL Salt Lake • Big Band Jazz',
-    audioUrl: '/audio/ksl_jazz.mp3',
+    audioUrl: './audio/ksl_jazz.mp3',
     style: 'jazz',
     txDir: new THREE.Vector3(-0.2, 0.04, -0.98).normalize(),
   },
@@ -39,7 +39,7 @@ export const STATIONS: RadioStation[] = [
     freq: 1240,
     callsign: 'CONELRAD CD',
     label: '1240 CONELRAD • Civil Defense',
-    audioUrl: '/audio/conelrad_cd.wav',
+    audioUrl: './audio/conelrad_cd.wav',
     style: 'conelrad',
     txDir: new THREE.Vector3(0.1, 0.12, -0.98).normalize(),
   },
@@ -97,6 +97,8 @@ export class AudioAndRadioSystem {
   private radioMasterGain!: GainNode;
   private staticGain!: GainNode;
   private tuneBurstBoost = 0;
+  private djTimer = 28;
+  private djSpeaking = false;
   private channels: StationChannel[] = [];
   private ufoInterferenceOsc!: OscillatorNode;
   private ufoInterferenceGain!: GainNode;
@@ -315,6 +317,10 @@ export class AudioAndRadioSystem {
   /** Trigger authentic AM radio static burst & click when changing channels */
   public triggerTuningStatic(): void {
     this.tuneBurstBoost = 0.55;
+    if (this.djSpeaking && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      this.djSpeaking = false;
+    }
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
@@ -489,9 +495,35 @@ export class AudioAndRadioSystem {
       : 0;
     this.staticGain.gain.setTargetAtTime(staticVol, now, 0.04);
 
+    // Periodic vintage 1950s DJ / Weather / CONELRAD radio voiceovers when reception is strong
+    if (radioActive && this.signalQuality > 0.58 && bestStation && !inBeam && 'speechSynthesis' in window) {
+      this.djTimer -= dt;
+      if (this.djTimer <= 0 && !this.djSpeaking) {
+        this.djTimer = 42 + Math.random() * 25;
+        const lines: Record<RadioStation['style'], string> = {
+          country: 'K C L S Flagstaff, six hundred on your A M dial. Clear desert skies and ninety-four degrees out across Monument Valley.',
+          rockabilly: 'K O B Albuquerque, seven seventy A M, spinning the hottest nineteen fifty-seven rockabilly across the Four Corners.',
+          jazz: 'K S L Salt Lake City. Motorists on Highway one sixty-three are advised the U S Army perimeter roadblocks remain closed.',
+          conelrad: 'Attention. CONELRAD Civil Defense bulletin. Unidentified silver aerial craft reported over Monument Valley. Remain inside the perimeter.',
+        };
+        const utt = new SpeechSynthesisUtterance(lines[bestStation.style]);
+        utt.rate = 0.96;
+        utt.pitch = bestStation.style === 'conelrad' ? 0.82 : 0.94;
+        utt.volume = 0.45;
+        this.djSpeaking = true;
+        utt.onend = () => { this.djSpeaking = false; };
+        utt.onerror = () => { this.djSpeaking = false; };
+        window.speechSynthesis.speak(utt);
+      }
+    } else if ((!radioActive || inBeam || this.signalQuality < 0.25) && this.djSpeaking && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      this.djSpeaking = false;
+    }
+
+    const duck = this.djSpeaking ? 0.35 : 1.0;
     for (const ch of this.channels) {
       const isSelected = bestStation?.freq === ch.station.freq;
-      const g = radioActive && isSelected ? this.signalQuality * (1.0 - this.tuneBurstBoost * 0.9) * 0.95 : 0;
+      const g = radioActive && isSelected ? this.signalQuality * (1.0 - this.tuneBurstBoost * 0.9) * 0.95 * duck : 0;
       ch.gainNode.gain.setTargetAtTime(Math.max(0, g), now, 0.05);
     }
 
