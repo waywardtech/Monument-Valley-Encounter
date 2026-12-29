@@ -1,6 +1,6 @@
 # Monument Valley Encounter
 
-![A 1957 turquoise convertible on US-163 at dusk, facing the stratified sandstone mesas of Monument Valley](press/hero.png)
+![Greetings from Monument Valley — 1957 vintage Curt Teich, Fallout, and Mars Attacks inspired collectible postcard splash screen](press/postcard.jpg)
 
 **▶ Try it live: https://waywardtech.github.io/Monument-Valley-Encounter/**
 

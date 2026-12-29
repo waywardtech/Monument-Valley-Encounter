@@ -9,30 +9,31 @@
 <body>
   <div id="canvas-container"></div>
 
-  <!-- 1950s Vintage Postcard Welcome & Loading Splash Screen -->
+  <!-- 1950s Collectible Linen Postcard Welcome & Loading Splash Screen -->
   <div id="loading-screen">
     <div class="postcard">
-      <div class="postcard-art">
-        <div class="postcard-sun"></div>
-        <div class="postcard-buttes"></div>
-        <div class="postcard-banner">
-          <div class="greetings">Greetings from</div>
-          <h1>MONUMENT VALLEY</h1>
-          <div class="subtitle">UTAH – ARIZONA • SCENIC ROUTE US-163 • 1957</div>
-        </div>
+      <div class="postcard-art-frame">
+        <img src="./postcard-art.jpg" alt="Greetings from Monument Valley — 1957 Vintage Collectible Postcard" class="postcard-img" />
+        <div class="postcard-linen-overlay"></div>
+        <div class="postcard-series-tag">C.T. ART-COLORTONE • GENUINE 1957 SOUVENIR EDITION • NO. 57-MV</div>
       </div>
       <div class="postcard-footer">
         <div class="postcard-note">
-          <p class="handwriting">"Cruising the Navajo desert in our '57 roadster! Stay on US-163 or Valley Drive — off-road rocks shred tires, the Army's fenced the valley, and folks swear they've seen saucers over the Mittens..."</p>
+          <div class="postcard-meta-line">POST CARD — THIS SPACE FOR CORRESPONDENCE</div>
+          <p class="handwriting">"Wish you were here! Cruising US-163 in our '57 roadster — the Army's fenced the whole valley shut, off-road rocks shred whitewalls, and something silver is buzzing the Mittens..."</p>
           <p id="loading-status">Loading USGS 3DEP Elevation &amp; Satellite Imagery...</p>
           <div class="progress-bar"><div id="loading-fill"></div></div>
         </div>
         <div class="postcard-stamp-col">
-          <div class="stamp-box">
-            <div class="stamp-val">3¢</div>
-            <div class="stamp-txt">U.S. POSTAGE</div>
+          <div class="postmark-wrap">
+            <div class="postmark-waves"><span></span><span></span><span></span><span></span></div>
+            <div class="postmark">KAYENTA<br/>ARIZ.<br/><b>1957</b></div>
+            <div class="stamp-box">
+              <div class="stamp-top">U.S. POSTAGE</div>
+              <div class="stamp-val">3¢</div>
+              <div class="stamp-sub">ATOMIC WEST</div>
+            </div>
           </div>
-          <div class="postmark">KAYENTA, ARIZ.<br/>1957</div>
           <button id="btn-start-drive" class="hidden">HIT THE ROAD →</button>
         </div>
       </div>
