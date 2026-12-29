@@ -33,3 +33,16 @@ test('only radio tuning repeats among shortcuts', () => {
   for (const code of ['KeyC', 'KeyM', 'KeyH', 'KeyU', 'KeyF', 'KeyL', 'Slash'])
     assert.equal(allowRepeat(code), false);
 });
+
+test('gamepad polling receives all keyboard controls and cannot latch buttons', () => {
+  const keys = new DrivingKeys();
+  keys.update('KeyW', true);
+  keys.update('KeyD', true);
+  const merged = keys.snapshot();
+  assert.deepEqual(merged, { forward: true, backward: false, left: false,
+    right: true, handbrake: false, analogSteer: 0 });
+  merged.handbrake = true;
+  merged.analogSteer = 0.6;
+  assert.equal(keys.snapshot().handbrake, false);
+  assert.equal(keys.snapshot().analogSteer, 0);
+});

@@ -19,6 +19,12 @@ export class DrivingKeys implements InputState {
 
   clear(): void { this.held.clear(); }
 
+  // Gamepad polling may modify its copy without changing which keys are held.
+  snapshot(): InputState {
+    const { forward, backward, left, right, handbrake } = this;
+    return { forward, backward, left, right, handbrake, analogSteer: 0 };
+  }
+
   get forward() { return this.held.has('KeyW') || this.held.has('ArrowUp'); }
   get backward() { return this.held.has('KeyS') || this.held.has('ArrowDown'); }
   get left() { return this.held.has('KeyA') || this.held.has('ArrowLeft'); }

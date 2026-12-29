@@ -6,7 +6,7 @@ import { LandmarksAndBuildings } from './world/LandmarksAndBuildings';
 import { WildlifeAndFlora } from './world/WildlifeAndFlora';
 import { VintageRoadMap } from './ui/VintageRoadMap';
 import { DrivingKeys, allowRepeat } from './vehicle/DrivingKeys';
-import { Roadster } from './vehicle/Roadster';
+import { type InputState, Roadster } from './vehicle/Roadster';
 import { AudioAndRadioSystem } from './audio/AudioAndRadioSystem';
 import { UfoEncounter } from './ufo/UfoEncounter';
 
@@ -451,7 +451,7 @@ class MonumentValleyApp {
   }
 
   private pollGamepad(): InputState {
-    const merged: InputState = { ...this.input, analogSteer: 0 };
+    const merged = this.input.snapshot();
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = pads.find((p) => p && p.connected);
     if (!gp) return merged;
