@@ -24,11 +24,12 @@ export class UfoEncounter {
   private beamMesh!: THREE.Mesh;
   private beamMat!: THREE.ShaderMaterial;
 
-  private spawnCountdown = 42; // First encounter after ~42s of exploring (or press U anytime)
+  private spawnCountdown = 48; // First encounter after ~48s (or press U anytime)
   private pursuitTimer = 0;
   private captureTimer = 0;
   private lostSightTimer = 0;
-  private beamRadius = 15.5;
+  private beamRadius = 14.5;
+  private velocity = new THREE.Vector3();
   private onAbducted: () => void;
 
   constructor(scene: THREE.Scene, onAbducted: () => void) {
@@ -106,9 +107,9 @@ export class UfoEncounter {
 
     this.group.add(this.saucerMesh);
 
-    // Volumetric Green/Cyan Tractor Beam Cone Shader
-    const beamGeo = new THREE.ConeGeometry(this.beamRadius, 68, 28, 1, true);
-    beamGeo.translate(0, -34, 0);
+    // Volumetric Green/Cyan Tractor Beam Cone (unit height 1.0 scaled dynamically from UFO underside to exact ground!)
+    const beamGeo = new THREE.ConeGeometry(this.beamRadius, 1.0, 32, 1, true);
+    beamGeo.translate(0, -0.5, 0);
     this.beamMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -148,25 +149,30 @@ export class UfoEncounter {
       `,
     });
     this.beamMesh = new THREE.Mesh(beamGeo, this.beamMat);
-    this.beamMesh.position.y = -1.8;
+    this.beamMesh.position.y = -2.0;
+    this.beamMesh.visible = false;
     this.group.add(this.beamMesh);
   }
 
   public triggerNow(carPos: THREE.Vector3): void {
     if (this.state === 'pursuing' || this.state === 'approaching') return;
     const angle = Math.random() * Math.PI * 2;
-    this.position.set(carPos.x + Math.cos(angle) * 520, carPos.y + 165, carPos.z + Math.sin(angle) * 520);
+    this.position.set(carPos.x + Math.cos(angle) * 520, carPos.y + 150, carPos.z + Math.sin(angle) * 520);
+    this.velocity.set(0, 0, 0);
     this.state = 'approaching';
-    this.pursuitTimer = 38;
+    this.pursuitTimer = 125 + Math.random() * 55; // 2 to 3 minutes active pursuit before leaving!
     this.captureTimer = 0;
     this.lostSightTimer = 0;
+    this.beamMesh.visible = false;
     this.group.visible = true;
   }
 
   public reset(): void {
     this.state = 'dormant';
     this.group.visible = false;
-    this.spawnCountdown = 55;
+    this.beamMesh.visible = false;
+    this.velocity.set(0, 0, 0);
+    this.spawnCountdown = 65;
     this.captureTimer = 0;
   }
 
@@ -200,10 +206,11 @@ export class UfoEncounter {
     const groundAtUfo = terrain.getHeight(this.position.x, this.position.z);
 
     if (this.state === 'approaching') {
-      const targetPos = new THREE.Vector3(roadster.position.x, groundAtUfo + 52, roadster.position.z);
+      this.beamMesh.visible = false;
+      const targetPos = new THREE.Vector3(roadster.position.x, groundAtUfo + 42, roadster.position.z);
       const dir = targetPos.sub(this.position).normalize();
-      this.position.addScaledVector(dir, 95 * dt);
-      if (horizDist < 120) {
+      this.position.addScaledVector(dir, 88 * dt);
+      if (horizDist < 110) {
         this.state = 'pursuing';
       }
     } else if (this.state === 'pursuing') {
@@ -214,50 +221,59 @@ export class UfoEncounter {
       if (!hasSight) {
         this.lostSightTimer += dt;
       } else {
-        this.lostSightTimer = Math.max(0, this.lostSightTimer - dt * 1.5);
+        this.lostSightTimer = Math.max(0, this.lostSightTimer - dt * 1.4);
       }
 
-      // Predict slightly ahead of the roadster so the saucer looms in view & evasion requires weaving
+      // Tuned so skilled driving (high-speed US-163 runs, sharp drift turns, or hiding behind mesas) can JUST escape!
       const carFwd = roadster.getForwardVector();
-      const lead = hasSight ? Math.max(8, Math.min(roadster.speedMps * 0.75, 22)) : 0;
+      const lead = hasSight ? Math.min(roadster.speedMps * 0.45, 14) : 0;
       const targetX = roadster.position.x + carFwd.x * lead;
       const targetZ = roadster.position.z + carFwd.z * lead;
-      const targetY = Math.max(groundAtUfo + 24, roadster.position.y + 24);
+      const targetY = Math.max(groundAtUfo + 25, roadster.position.y + 25);
 
       const desired = new THREE.Vector3(targetX - this.position.x, targetY - this.position.y, targetZ - this.position.z);
-      const speed = hasSight ? 44.0 : 24.0; // Fast on straightaways, slower when searching around mesas!
-      const dist = desired.length();
-      if (dist > 0.5) {
-        this.position.addScaledVector(desired.normalize(), Math.min(dist, speed * dt));
+      const maxSpeed = hasSight ? 39.5 : 22.0; // Roadster hits 47 m/s on US-163 -> just barely escapable!
+      const desiredVel = desired.length() > 0.5 ? desired.normalize().multiplyScalar(maxSpeed) : new THREE.Vector3();
+      // Slight saucer inertia so sharp S-turns & drifts throw off its aim!
+      this.velocity.lerp(desiredVel, Math.min(1, dt * 1.85));
+      this.position.addScaledVector(this.velocity, dt);
+      this.position.y = Math.max(this.position.y, groundAtUfo + 18);
+
+      // Tractor beam ONLY emanates from the bottom of the UFO when close, reaching EXACTLY to the ground!
+      const closeEnough = horizDist < 42 && hasSight;
+      if (closeEnough) {
+        const beamHeight = Math.max(4, (this.position.y - 2.0) - groundAtUfo);
+        this.beamMesh.visible = true;
+        this.beamMesh.scale.set(1, beamHeight, 1);
+        status.beamIntensity = THREE.MathUtils.smoothstep(42 - horizDist, 0, 14);
+        this.beamMat.uniforms.uIntensity.value = status.beamIntensity;
+      } else {
+        this.beamMesh.visible = false;
+        status.beamIntensity = 0;
+        this.beamMat.uniforms.uIntensity.value = 0;
       }
 
-      // Activate tractor beam when close!
-      const beamActive = horizDist < 55 && hasSight;
-      status.beamIntensity = beamActive ? 1.0 : 0.25;
-      this.beamMat.uniforms.uIntensity.value = status.beamIntensity;
-      this.beamMesh.visible = true;
-
       // Check if roadster is inside the light beam!
-      const inBeam = beamActive && horizDist < this.beamRadius;
+      const inBeam = closeEnough && horizDist < this.beamRadius;
       status.inBeam = inBeam;
 
       if (inBeam) {
         this.captureTimer += dt;
-        const liftTarget = Math.min(18.0, (this.captureTimer / 5.0) * 18.0);
+        const liftTarget = Math.min(18.0, (this.captureTimer / 5.5) * 18.0);
         roadster.setUfoBeamEffect(true, liftTarget, this.position, dt);
-        status.captureRatio = Math.min(1, this.captureTimer / 5.0);
-        if (this.captureTimer >= 5.0) {
+        status.captureRatio = Math.min(1, this.captureTimer / 5.5);
+        if (this.captureTimer >= 5.5) {
           this.state = 'retreating';
           this.onAbducted();
         }
       } else {
-        this.captureTimer = Math.max(0, this.captureTimer - dt * 1.6);
+        this.captureTimer = Math.max(0, this.captureTimer - dt * 1.8);
         roadster.setUfoBeamEffect(false, 0, this.position, dt);
-        status.captureRatio = this.captureTimer / 5.0;
+        status.captureRatio = this.captureTimer / 5.5;
       }
 
-      // Retreat if player survived pursuit or stayed hidden behind mesas
-      if (this.pursuitTimer <= 0 || this.lostSightTimer > 7.5) {
+      // Retreat after 2-3 minutes of evasion (or sustained mesa cover), then return later!
+      if (this.pursuitTimer <= 0 || this.lostSightTimer > 12.0) {
         this.state = 'retreating';
         roadster.setUfoBeamEffect(false, 0, this.position, dt);
       }
@@ -270,7 +286,7 @@ export class UfoEncounter {
       if (this.position.y > groundAtUfo + 650) {
         this.state = 'dormant';
         this.group.visible = false;
-        this.spawnCountdown = 75 + Math.random() * 45;
+        this.spawnCountdown = 85 + Math.random() * 45; // Returns again later!
       }
     }
 

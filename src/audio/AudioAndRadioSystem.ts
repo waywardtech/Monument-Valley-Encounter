@@ -420,14 +420,15 @@ export class AudioAndRadioSystem {
     let mesaFactor = 1.0;
     if (bestStation && tuneLock > 0.05) {
       const txTestPt = carPos.clone().addScaledVector(bestStation.txDir, 3200);
-      txTestPt.y = Math.max(txTestPt.y, carPos.y + 180);
+      txTestPt.y = Math.max(txTestPt.y, carPos.y + 240);
       if (!terrain.hasLineOfSight(carPos.clone().add(new THREE.Vector3(0, 2, 0)), txTestPt, 18)) {
-        mesaFactor = 0.3;
+        mesaFactor = 0.58; // Audible with nostalgic AM crackle behind tall mesas
       }
     }
 
     this.tuneBurstBoost = Math.max(0, this.tuneBurstBoost - dt * 2.4);
-    this.signalQuality = electricsAlive && this.radioPower ? tuneLock * mesaFactor * (1.0 - ufoProximity * 0.75) : 0;
+    const ufoJam = ufoProximity > 0.25 ? (ufoProximity - 0.25) * 1.15 : 0;
+    this.signalQuality = electricsAlive && this.radioPower ? Math.max(0, tuneLock * mesaFactor * (1.0 - Math.min(0.92, ufoJam))) : 0;
     this.currentStationName =
       !electricsAlive
         ? 'NO POWER (EMP)'
@@ -489,9 +490,9 @@ export class AudioAndRadioSystem {
 
     // --- 3. AM Radio + Channel-Switch Static Bursts ---
     const radioActive = electricsAlive && this.radioPower;
-    this.radioMasterGain.gain.setTargetAtTime(radioActive ? 0.34 : 0.0, now, 0.06);
+    this.radioMasterGain.gain.setTargetAtTime(radioActive ? 0.58 : 0.0, now, 0.06);
     const staticVol = radioActive
-      ? 0.04 + (1.0 - this.signalQuality) * 0.28 + this.tuneBurstBoost + ufoProximity * 0.42
+      ? 0.025 + (1.0 - this.signalQuality) * 0.24 + this.tuneBurstBoost + ufoJam * 0.38
       : 0;
     this.staticGain.gain.setTargetAtTime(staticVol, now, 0.04);
 
@@ -523,7 +524,10 @@ export class AudioAndRadioSystem {
     const duck = this.djSpeaking ? 0.35 : 1.0;
     for (const ch of this.channels) {
       const isSelected = bestStation?.freq === ch.station.freq;
-      const g = radioActive && isSelected ? this.signalQuality * (1.0 - this.tuneBurstBoost * 0.9) * 0.95 * duck : 0;
+      if (radioActive && isSelected && ch.audioEl.paused) {
+        ch.audioEl.play().catch(() => {});
+      }
+      const g = radioActive && isSelected ? this.signalQuality * (1.0 - this.tuneBurstBoost * 0.85) * 1.15 * duck : 0;
       ch.gainNode.gain.setTargetAtTime(Math.max(0, g), now, 0.05);
     }
 

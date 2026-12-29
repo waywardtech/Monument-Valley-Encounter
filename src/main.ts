@@ -259,11 +259,20 @@ class MonumentValleyApp {
       this.audio.triggerTuningStatic();
     });
 
+    document.querySelectorAll<HTMLButtonElement>('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.audio.unlock();
+        const freq = parseInt(btn.dataset.freq || '600', 10);
+        this.audio.frequency = freq;
+        radioSlider.value = String(freq);
+        this.audio.triggerTuningStatic();
+      });
+    });
+
     const radioPwr = this.$('btn-radio-power');
     radioPwr.addEventListener('click', () => {
       this.audio.unlock();
       this.audio.radioPower = !this.audio.radioPower;
-      radioPwr.textContent = this.audio.radioPower ? 'ON' : 'OFF';
       radioPwr.classList.toggle('on', this.audio.radioPower);
     });
 
@@ -352,19 +361,25 @@ class MonumentValleyApp {
     this.alertTimeout = window.setTimeout(() => el.classList.add('hidden'), durationMs);
   }
 
-  private updateCamera(dt: number): void {
+  private updateCamera(dt: number, ufoProximity = 0): void {
     const fwd = this.roadster.getForwardVector();
     if (this.camMode === 'chase') {
+      // Smoothly pull back & tilt slightly higher during close UFO pursuit so the saucer + full ground beam stay dramatically in frame!
+      const ufoZoom = THREE.MathUtils.smoothstep(ufoProximity, 0.35, 0.85);
+      const backDist = 7.8 + ufoZoom * 10.5;
+      const upOffset = 3.1 + ufoZoom * 2.2;
+      const lookUp = 1.6 + ufoZoom * 6.5;
+
       const desiredPos = this.roadster.position
         .clone()
-        .addScaledVector(fwd, -7.8)
-        .add(new THREE.Vector3(0, 3.1, 0));
+        .addScaledVector(fwd, -backDist)
+        .add(new THREE.Vector3(0, upOffset, 0));
       const terrainY = this.terrain.getHeight(desiredPos.x, desiredPos.z);
       desiredPos.y = Math.max(desiredPos.y, terrainY + 1.4);
 
-      this.camPosSmooth.lerp(desiredPos, 1 - Math.exp(-dt * 6.5));
-      const lookTarget = this.roadster.position.clone().addScaledVector(fwd, 10).add(new THREE.Vector3(0, 1.6, 0));
-      this.camLookSmooth.lerp(lookTarget, 1 - Math.exp(-dt * 9.0));
+      this.camPosSmooth.lerp(desiredPos, 1 - Math.exp(-dt * 5.5));
+      const lookTarget = this.roadster.position.clone().addScaledVector(fwd, 10).add(new THREE.Vector3(0, lookUp, 0));
+      this.camLookSmooth.lerp(lookTarget, 1 - Math.exp(-dt * 7.5));
       this.camera.position.copy(this.camPosSmooth);
       this.camera.lookAt(this.camLookSmooth);
     } else if (this.camMode === 'cockpit') {
@@ -413,19 +428,25 @@ class MonumentValleyApp {
       slider.value = this.atmosphere.timeOfDay.toFixed(2);
     }
 
-    // Gauges
-    this.$('speed-val').textContent = String(Math.round(this.roadster.getSpeedMph()));
+    // Authentic 1957 Analog Chrome Speedometer & Voltmeter SVG Needles
+    const mph = this.roadster.getSpeedMph();
+    this.$('speed-val').textContent = String(Math.round(mph));
     this.$('gear-val').textContent = this.roadster.gearDisplay;
+    const speedAngle = -125 + Math.min(1, mph / 120) * 250;
+    document.getElementById('speedo-needle-svg')?.setAttribute('transform', `rotate(${speedAngle.toFixed(1)} 70 70)`);
+
+    const voltAngle = -68 + Math.min(1, this.roadster.voltage / 16) * 136;
+    document.getElementById('volt-needle-svg')?.setAttribute('transform', `rotate(${voltAngle.toFixed(1)} 50 50)`);
     this.$('volt-val').textContent = `${this.roadster.voltage.toFixed(1)}V`;
-    this.$('elec-status').textContent = this.roadster.electricsAlive ? 'ELECTRICS OK' : 'EMP DEAD!';
-    this.$('volt-val').style.color = this.roadster.electricsAlive ? '#6ef0d7' : '#ff5c5c';
+    this.$('elec-status').textContent = this.roadster.electricsAlive ? 'GEN OK' : 'EMP DEAD!';
+    this.$('elec-status').style.color = this.roadster.electricsAlive ? '#6ef0d7' : '#ff5c5c';
 
     // Dim dashboard when EMP hits
     document.querySelectorAll('.dash-panel').forEach((el) => {
       el.classList.toggle('emp-dead', !this.roadster.electricsAlive);
     });
 
-    // Tires & Spare
+    // Tires, Flat Warning Lamp & Spare
     const ids = ['tire-fl', 'tire-fr', 'tire-rl', 'tire-rr'];
     ids.forEach((id, i) => {
       const pct = Math.round(this.roadster.tires[i] * 100);
@@ -433,8 +454,9 @@ class MonumentValleyApp {
       fill.style.width = `${pct}%`;
       fill.style.background = pct <= 0 ? '#ff3b30' : pct < 40 ? '#f4c06d' : '#46e0c2';
     });
+    this.$('flat-lamp').classList.toggle('lit', this.roadster.hasBlownTire());
     this.$('spare-status').textContent =
-      this.roadster.sparesRemaining > 0 ? 'SPARE: 1 AVAILABLE' : 'SPARE: NONE LEFT';
+      this.roadster.sparesRemaining > 0 ? 'TRUNK SPARE: 1' : 'TRUNK SPARE: 0';
     this.$('btn-spare').classList.toggle('hidden', !this.roadster.canSwapSpare());
 
     // Repair progress bar
@@ -443,11 +465,18 @@ class MonumentValleyApp {
       this.$('repair-fill').style.width = `${Math.round(this.roadster.repairProgress * 100)}%`;
     }
 
-    // AM Radio HUD
+    // Authentic 1957 Delco AM Radio HUD (needle position, magic eye, active preset)
     this.$('radio-freq').textContent = `${this.audio.frequency} AM`;
     this.$('radio-station').textContent = this.audio.currentStationName;
+    const dialPct = THREE.MathUtils.clamp(((this.audio.frequency - 540) / (1350 - 540)) * 100, 1, 99);
+    this.$('radio-needle-bar').style.left = `${dialPct.toFixed(1)}%`;
+    this.$('radio-magic-eye').classList.toggle('locked', this.audio.signalQuality > 0.45);
+    document.querySelectorAll<HTMLButtonElement>('.preset-btn').forEach((btn) => {
+      const f = parseInt(btn.dataset.freq || '0', 10);
+      btn.classList.toggle('active', Math.abs(this.audio.frequency - f) <= 12);
+    });
     this.$('radio-sig-fill').style.width = `${Math.round(this.audio.signalQuality * 100)}%`;
-    this.$('radio-sig-fill').style.background = ufoStatus.proximity > 0.3 ? '#ff5c5c' : '#6ef0d7';
+    this.$('radio-sig-fill').style.background = ufoStatus.proximity > 0.35 ? '#ff5c5c' : '#6ef0d7';
   }
 
   private pollGamepad(): InputState {
@@ -590,7 +619,7 @@ class MonumentValleyApp {
       this.postMat.uniforms.uHaze.value = this.atmosphere.heatHazeStrength;
       this.postMat.uniforms.uEmpGlitch.value = ufoStatus.inBeam ? 0.5 + ufoStatus.captureRatio * 0.5 : 0.0;
 
-      this.updateCamera(dt);
+      this.updateCamera(dt, ufoStatus.proximity);
       this.updateHud(ufoStatus);
     }
 
