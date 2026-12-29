@@ -5,7 +5,8 @@ import { MilitaryPerimeter } from './world/MilitaryPerimeter';
 import { LandmarksAndBuildings } from './world/LandmarksAndBuildings';
 import { WildlifeAndFlora } from './world/WildlifeAndFlora';
 import { VintageRoadMap } from './ui/VintageRoadMap';
-import { InputState, Roadster } from './vehicle/Roadster';
+import { DrivingKeys, allowRepeat } from './vehicle/DrivingKeys';
+import { type InputState, Roadster } from './vehicle/Roadster';
 import { AudioAndRadioSystem } from './audio/AudioAndRadioSystem';
 import { UfoEncounter } from './ufo/UfoEncounter';
 
@@ -42,13 +43,7 @@ class MonumentValleyApp {
   private elapsed = 0;
   private paused = false;
 
-  private input: InputState = {
-    forward: false,
-    backward: false,
-    left: false,
-    right: false,
-    handbrake: false,
-  };
+  private readonly input = new DrivingKeys();
 
   private alertTimeout: number | null = null;
   private spawnInfo!: { pos: THREE.Vector3; yaw: number };
@@ -290,29 +285,18 @@ class MonumentValleyApp {
 
   private bindInputs(): void {
     const onKey = (e: KeyboardEvent, down: boolean) => {
-      if (down) this.audio.unlock();
-      switch (e.code) {
-        case 'KeyW':
-        case 'ArrowUp':
-          this.input.forward = down;
-          break;
-        case 'KeyS':
-        case 'ArrowDown':
-          this.input.backward = down;
-          break;
-        case 'KeyA':
-        case 'ArrowLeft':
-          this.input.left = down;
-          break;
-        case 'KeyD':
-        case 'ArrowRight':
-          this.input.right = down;
-          break;
-        case 'Space':
-          this.input.handbrake = down;
-          break;
+      if (down && (e.ctrlKey || e.metaKey || e.altKey)) return;
+      // Keep native arrow and Space behaviour on sliders and buttons.
+      if (down && e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.matches('input:not([type=range]), textarea, select') ||
+           (e.code.startsWith('Arrow') && e.target.matches('input[type=range]')) ||
+           (e.code === 'Space' && e.target.matches('button')))) return;
+      if (down && !e.repeat) this.audio.unlock();
+      if (this.input.update(e.code, down, e.repeat)) {
+        e.preventDefault();
+        return;
       }
-      if (!down) return;
+      if (!down || (e.repeat && !allowRepeat(e.code))) return;
       if (e.code === 'KeyC') this.cycleCamera();
       if (e.code === 'KeyM') this.toggleMap();
       if (e.code === 'KeyL') this.roadster.headlightsOn = !this.roadster.headlightsOn;
@@ -341,6 +325,10 @@ class MonumentValleyApp {
     };
     window.addEventListener('keydown', (e) => onKey(e, true));
     window.addEventListener('keyup', (e) => onKey(e, false));
+    window.addEventListener('blur', () => this.input.clear());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.input.clear();
+    });
   }
 
   private toggleMap(force?: boolean): void {
@@ -463,7 +451,7 @@ class MonumentValleyApp {
   }
 
   private pollGamepad(): InputState {
-    const merged: InputState = { ...this.input, analogSteer: 0 };
+    const merged = this.input.snapshot();
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = pads.find((p) => p && p.connected);
     if (!gp) return merged;
