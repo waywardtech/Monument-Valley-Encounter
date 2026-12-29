@@ -56,6 +56,8 @@ export class TerrainSystem {
   public uniforms = {
     uSatTex: { value: null as THREE.Texture | null },
     uMaskTex: { value: null as THREE.Texture | null },
+    uHeightTex: { value: null as THREE.Texture | null },
+    uMaxRelief: { value: 620.0 },
     uSunDir: { value: new THREE.Vector3(0.6, 0.5, 0.6).normalize() },
     uSunColor: { value: new THREE.Color(1.0, 0.9, 0.75) },
     uSkyHorizon: { value: new THREE.Color(0.86, 0.65, 0.48) },
@@ -75,9 +77,9 @@ export class TerrainSystem {
   public async load(onProgress?: (msg: string, pct: number) => void): Promise<void> {
     onProgress?.('Loading Monument Valley metadata & road network...', 15);
     const [metaRes, roadsRes, hmRes] = await Promise.all([
-      fetch('/geo/meta.json'),
-      fetch('/geo/roads.json'),
-      fetch('/geo/heightmap.bin'),
+      fetch('./geo/meta.json'),
+      fetch('./geo/roads.json'),
+      fetch('./geo/heightmap.bin'),
     ]);
     this.meta = await metaRes.json();
     this.roads = await roadsRes.json();
@@ -90,16 +92,39 @@ export class TerrainSystem {
     this.cellSize = this.meta.worldSizeM / (res - 1);
     const u16 = new Uint16Array(hmBuf);
     const relief = this.meta.maxElevationM - this.meta.minElevationM;
+    this.uniforms.uMaxRelief.value = relief;
     this.heights = new Float32Array(u16.length);
     for (let i = 0; i < u16.length; i++) {
       this.heights[i] = (u16[i] / 65535.0) * relief;
     }
 
+    // Build compact 512x512 GPU heightmap texture for real-time mesa horizon self-shadowing!
+    const hTexRes = 512;
+    const hBytes = new Uint8Array(hTexRes * hTexRes * 4);
+    for (let y = 0; y < hTexRes; y++) {
+      const sy = Math.min(res - 1, Math.floor((y / (hTexRes - 1)) * (res - 1)));
+      for (let x = 0; x < hTexRes; x++) {
+        const sx = Math.min(res - 1, Math.floor((x / (hTexRes - 1)) * (res - 1)));
+        const v = Math.round((this.heights[sy * res + sx] / Math.max(1, relief)) * 255);
+        const idx = (y * hTexRes + x) * 4;
+        hBytes[idx] = v;
+        hBytes[idx + 1] = v;
+        hBytes[idx + 2] = v;
+        hBytes[idx + 3] = 255;
+      }
+    }
+    const hTex = new THREE.DataTexture(hBytes, hTexRes, hTexRes, THREE.RGBAFormat);
+    hTex.minFilter = THREE.LinearFilter;
+    hTex.magFilter = THREE.LinearFilter;
+    hTex.flipY = true;
+    hTex.needsUpdate = true;
+    this.uniforms.uHeightTex.value = hTex;
+
     onProgress?.('Loading 4K ESRI satellite imagery & surface masks...', 45);
     const texLoader = new THREE.TextureLoader();
     const [satTex, maskImg] = await Promise.all([
-      texLoader.loadAsync('/geo/satellite.jpg'),
-      this.loadImage('/geo/surface_mask.png'),
+      texLoader.loadAsync('./geo/satellite.jpg'),
+      this.loadImage('./geo/surface_mask.png'),
     ]);
 
     satTex.colorSpace = THREE.SRGBColorSpace;
@@ -296,6 +321,8 @@ export class TerrainSystem {
 
         uniform sampler2D uSatTex;
         uniform sampler2D uMaskTex;
+        uniform sampler2D uHeightTex;
+        uniform float uMaxRelief;
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform vec3 uSkyHorizon;
@@ -392,16 +419,35 @@ export class TerrainSystem {
 
           vec3 microN = normalize(N + bumpOffset);
 
+          // Real-time GPU heightmap ray-march for dramatic Monument Valley mesa self-shadowing!
+          float mesaShadow = 1.0;
+          if (uSunDir.y > 0.02) {
+            vec2 sunStepUv = vec2(uSunDir.x, -uSunDir.z) / uWorldSize;
+            float baseH = vWorldPos.y;
+            float maxOcc = 0.0;
+            for (int s = 1; s <= 12; s++) {
+              float distM = float(s) * float(s) * 26.0;
+              vec2 sampleUv = vUv + sunStepUv * distM;
+              if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) break;
+              float sampleH = texture2D(uHeightTex, sampleUv).r * uMaxRelief;
+              float rayH = baseH + uSunDir.y * distM + 6.0;
+              if (sampleH > rayH) {
+                maxOcc = max(maxOcc, clamp((sampleH - rayH) / 42.0, 0.0, 1.0));
+              }
+            }
+            mesaShadow = 1.0 - maxOcc * 0.72;
+          }
+
           // Direct sun lighting + subtle desert quartz/asphalt specular glint
           float NdotL = max(dot(microN, uSunDir), 0.0);
           float sunElev = clamp(uSunDir.y, 0.0, 1.0);
-          vec3 direct = uSunColor * NdotL * (0.48 + 1.2 * smoothstep(0.0, 0.25, sunElev));
+          vec3 direct = uSunColor * NdotL * mesaShadow * (0.48 + 1.2 * smoothstep(0.0, 0.25, sunElev));
 
           vec3 viewToCam = normalize(cameraPosition - vWorldPos);
           vec3 halfVec = normalize(uSunDir + viewToCam);
           float specPow = mix(18.0, 48.0, paved);
           float specStrength = mix(0.04, 0.16, paved) * smoothstep(0.0, 0.2, sunElev);
-          vec3 spec = uSunColor * pow(max(dot(microN, halfVec), 0.0), specPow) * specStrength;
+          vec3 spec = uSunColor * pow(max(dot(microN, halfVec), 0.0), specPow) * specStrength * mesaShadow;
 
           // Hemisphere ambient (sky top + warm sandstone ground bounce)
           vec3 hemi = mix(vec3(0.38, 0.18, 0.10) * (0.15 + sunElev * 0.85), uSkyZenith * 0.45, microN.y * 0.5 + 0.5);

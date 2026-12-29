@@ -61,6 +61,27 @@ export class LandmarksAndBuildings {
     });
   }
 
+  private makeSignTexture(bg: string, fg: string, line1: string, line2: string): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 496, 144);
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 44px Georgia, serif';
+    ctx.fillText(line1, 256, 74);
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(line2, 256, 122);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   private makeTradingPost(terrain: TerrainSystem, x: number, z: number): THREE.Group {
     const g = new THREE.Group();
     const y = terrain.getHeight(x, z);
@@ -107,7 +128,15 @@ export class LandmarksAndBuildings {
       }
     }
 
-    g.add(mainBldg, roof, porchRoof, tank, tankCap);
+    // Historic painted wooden Trading Post sign
+    const tpSignTex = this.makeSignTexture('#4b2c1a', '#f6e2b8', "GOULDING'S", 'TRADING POST & LODGE • EST. 1923');
+    const tpSign = new THREE.Mesh(
+      new THREE.BoxGeometry(9.2, 2.0, 0.16),
+      new THREE.MeshStandardMaterial({ map: tpSignTex, roughness: 0.7 })
+    );
+    tpSign.position.set(0, 4.4, 8.3);
+
+    g.add(mainBldg, roof, porchRoof, tank, tankCap, tpSign);
     return g;
   }
 
@@ -164,10 +193,14 @@ export class LandmarksAndBuildings {
       g.add(pump, globe);
     }
 
-    // Tall roadside glowing "GAS" pylon sign
+    // Tall roadside glowing "VALLEY RIM GAS • DINER" retro pylon sign
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.2, 10), chrome);
     pole.position.set(-6.5, 3.6, 5.0);
-    const signBox = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.3, 0.35), neonMat);
+    const gasSignTex = this.makeSignTexture('#b8241c', '#fff4d2', 'VALLEY RIM GAS', 'DINER • ICE COLD SODA • 1957');
+    const signBox = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 1.6, 0.35),
+      new THREE.MeshStandardMaterial({ map: gasSignTex, emissive: 0x551810, emissiveIntensity: 0.65, roughness: 0.35 })
+    );
     signBox.position.set(-6.5, 7.2, 5.0);
 
     g.add(office, stripe, win, canopy, canopyTrim, colL, colR, island, pole, signBox);
