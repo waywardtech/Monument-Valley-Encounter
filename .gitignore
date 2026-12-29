@@ -1,0 +1,5 @@
+node_modules/
+dist/
+scripts/.tile_cache/
+.DS_Store
+*.log

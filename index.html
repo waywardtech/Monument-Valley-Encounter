@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monument Valley 1957 — 3D World</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- 1950s Vintage Postcard Welcome & Loading Splash Screen -->
+  <div id="loading-screen">
+    <div class="postcard">
+      <div class="postcard-art">
+        <div class="postcard-sun"></div>
+        <div class="postcard-buttes"></div>
+        <div class="postcard-banner">
+          <div class="greetings">Greetings from</div>
+          <h1>MONUMENT VALLEY</h1>
+          <div class="subtitle">UTAH – ARIZONA • SCENIC ROUTE US-163 • 1957</div>
+        </div>
+      </div>
+      <div class="postcard-footer">
+        <div class="postcard-note">
+          <p class="handwriting">"Cruising the Navajo desert in our '57 roadster! Stay on US-163 or Valley Drive — off-road rocks shred tires, the Army's fenced the valley, and folks swear they've seen saucers over the Mittens..."</p>
+          <p id="loading-status">Loading USGS 3DEP Elevation &amp; Satellite Imagery...</p>
+          <div class="progress-bar"><div id="loading-fill"></div></div>
+        </div>
+        <div class="postcard-stamp-col">
+          <div class="stamp-box">
+            <div class="stamp-val">3¢</div>
+            <div class="stamp-txt">U.S. POSTAGE</div>
+          </div>
+          <div class="postmark">KAYENTA, ARIZ.<br/>1957</div>
+          <button id="btn-start-drive" class="hidden">HIT THE ROAD →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Compass & Landmark Bar -->
+  <div id="top-hud" class="hud hidden">
+    <div class="compass-bar">
+      <span id="compass-heading">N 000°</span>
+      <span class="sep">|</span>
+      <span id="nearest-landmark">Approaching Monument Valley</span>
+      <span class="sep">|</span>
+      <span id="surface-badge" class="surface paved">US-163 PAVED</span>
+    </div>
+    <div class="env-controls">
+      <label title="Time of Day">
+        <span id="time-display">16:45</span>
+        <input id="time-slider" type="range" min="0" max="24" step="0.05" value="16.75" />
+      </label>
+      <select id="weather-select" title="Weather Condition">
+        <option value="clear">Clear Desert</option>
+        <option value="heatwave">Midday Heatwave</option>
+        <option value="dust">Dust Storm (Haboob)</option>
+        <option value="monsoon">Monsoon Twilight</option>
+      </select>
+      <button id="btn-cam" title="Switch Camera (C)">Cam: Chase</button>
+      <button id="btn-map" title="1957 Road Map (M)">Map (M)</button>
+      <button id="btn-ufo" title="Trigger UFO Encounter (U)">UFO Alert</button>
+      <button id="btn-help" title="Controls (?)">?</button>
+    </div>
+  </div>
+
+  <!-- Warning / Event Banner -->
+  <div id="alert-banner" class="hidden"></div>
+
+  <!-- Spare Tire Repair Progress -->
+  <div id="repair-overlay" class="hidden">
+    <div class="repair-box">
+      <div class="repair-title">JACKING UP ROADSTER — SWAPPING SPARE TIRE...</div>
+      <div class="repair-bar"><div id="repair-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Abduction / Stranded Modal -->
+  <div id="end-modal" class="hidden">
+    <div class="end-card">
+      <h2 id="end-title">ABDUCTED</h2>
+      <p id="end-desc">Your 1957 roadster was lifted into the Martian saucer above Monument Valley.</p>
+      <button id="btn-respawn">Return to US-163</button>
+    </div>
+  </div>
+
+  <!-- Bottom 1950s Chrome Dashboard HUD -->
+  <div id="dash-hud" class="hud hidden">
+    <!-- Left: Tires & Spare -->
+    <div class="dash-panel tires-panel">
+      <div class="panel-label">TIRES &amp; SPARE</div>
+      <div class="tire-grid">
+        <div class="tire-cell" id="tire-fl"><span>FL</span><div class="tbar"><div class="tfill"></div></div></div>
+        <div class="tire-cell" id="tire-fr"><span>FR</span><div class="tbar"><div class="tfill"></div></div></div>
+        <div class="tire-cell" id="tire-rl"><span>RL</span><div class="tbar"><div class="tfill"></div></div></div>
+        <div class="tire-cell" id="tire-rr"><span>RR</span><div class="tbar"><div class="tfill"></div></div></div>
+      </div>
+      <div class="spare-row">
+        <span id="spare-status">SPARE: 1 AVAILABLE</span>
+        <button id="btn-spare" class="hidden">Swap Spare (F)</button>
+      </div>
+    </div>
+
+    <!-- Center: Speedometer / RPM / Electrics -->
+    <div class="dash-panel gauges-panel">
+      <div class="gauge">
+        <div class="gauge-val" id="speed-val">0</div>
+        <div class="gauge-unit">MPH</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-val" id="gear-val">N</div>
+        <div class="gauge-unit">GEAR</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-val" id="volt-val">12.6V</div>
+        <div class="gauge-unit" id="elec-status">ELECTRICS OK</div>
+      </div>
+    </div>
+
+    <!-- Right: 1950s AM Car Radio -->
+    <div class="dash-panel radio-panel">
+      <div class="radio-top">
+        <span class="panel-label">AM TUBE RADIO</span>
+        <button id="btn-radio-power" class="radio-pwr on">ON</button>
+      </div>
+      <div class="radio-dial">
+        <div class="dial-scale">
+          <span>600</span><span>770</span><span>1160</span><span>1240</span>
+        </div>
+        <input id="radio-slider" type="range" min="540" max="1350" step="5" value="600" />
+      </div>
+      <div class="radio-info">
+        <span id="radio-freq">600 AM</span>
+        <span id="radio-station">KCLS Flagstaff • Country</span>
+      </div>
+      <div class="radio-signal">
+        <span>SIG</span>
+        <div class="sig-bar"><div id="radio-sig-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vintage 1957 Folded Road Map Modal -->
+  <div id="map-modal" class="hidden">
+    <div class="map-frame">
+      <div class="map-header">
+        <span>1957 MONUMENT VALLEY ROAD &amp; TOPOGRAPHIC MAP</span>
+        <button id="btn-map-close">Close Map (M)</button>
+      </div>
+      <canvas id="vintage-map-canvas" width="660" height="540"></canvas>
+      <div class="map-legend">
+        <span><b style="color:#c42b1c">━</b> US-163 Paved</span>
+        <span><b style="color:#8b5c34">┅</b> Valley Drive Dirt</span>
+        <span><b style="color:#189c92">▲</b> Your Roadster</span>
+        <span><b style="color:#2b5876">■</b> Trading Post / Gas</span>
+        <span><b style="color:#7c4824">●</b> Navajo Hogan</span>
+        <span><b style="color:#9c221b">✕</b> Army Checkpoint</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="hidden">
+    <div class="help-card">
+      <h3>CONTROLS — 1957 ROADSTER</h3>
+      <ul>
+        <li><b>W / S</b> or <b>↑ / ↓</b> — Throttle / Brake &amp; Reverse</li>
+        <li><b>A / D</b> or <b>← / →</b> — Steer</li>
+        <li><b>Space</b> — Handbrake Drift</li>
+        <li><b>C</b> — Cycle Camera (Chase / Cockpit / Hood)</li>
+        <li><b>L</b> — Toggle Headlights</li>
+        <li><b>F</b> — Change Blown Tire (Uses 1 Spare)</li>
+        <li><b>R / T</b> — Tune AM Radio Down / Up</li>
+        <li><b>U</b> — Summon Mars Attacks UFO Encounter</li>
+        <li><b>H</b> — Reset Roadster onto US-163</li>
+      </ul>
+      <p class="tip">Stay on US-163 or Valley Drive to save your whitewall tires. Off-road rocks will shred them — and you only have ONE spare! Hide behind mesas to break UFO pursuit.</p>
+      <button id="btn-help-close">Drive</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

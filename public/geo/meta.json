@@ -1,0 +1,95 @@
+{
+  "centerLat": 36.985,
+  "centerLon": -110.095,
+  "worldSizeM": 24000.0,
+  "heightmapRes": 1025,
+  "minElevationM": 1438.61,
+  "maxElevationM": 2057.67,
+  "perimeterRadiusM": 10200.0,
+  "landmarks": [
+    {
+      "name": "West Mitten Butte",
+      "lat": 36.9896,
+      "lon": -110.1066,
+      "x": -1031.5,
+      "z": -512.1
+    },
+    {
+      "name": "East Mitten Butte",
+      "lat": 36.9909,
+      "lon": -110.088,
+      "x": 622.5,
+      "z": -656.8
+    },
+    {
+      "name": "Merrick Butte",
+      "lat": 36.9793,
+      "lon": -110.0942,
+      "x": 71.1,
+      "z": 634.5
+    },
+    {
+      "name": "Elephant Butte",
+      "lat": 36.9682,
+      "lon": -110.068,
+      "x": 2400.9,
+      "z": 1870.2
+    },
+    {
+      "name": "Three Sisters",
+      "lat": 36.957,
+      "lon": -110.0682,
+      "x": 2383.1,
+      "z": 3117.0
+    },
+    {
+      "name": "John Ford's Point",
+      "lat": 36.9642,
+      "lon": -110.098,
+      "x": -266.8,
+      "z": 2315.5
+    },
+    {
+      "name": "Totem Pole",
+      "lat": 36.9324,
+      "lon": -110.048,
+      "x": 4179.3,
+      "z": 5855.4
+    },
+    {
+      "name": "Rain God Mesa",
+      "lat": 36.942,
+      "lon": -110.075,
+      "x": 1778.4,
+      "z": 4786.8
+    },
+    {
+      "name": "Mitchell Butte",
+      "lat": 36.976,
+      "lon": -110.123,
+      "x": -2489.8,
+      "z": 1001.9
+    },
+    {
+      "name": "Sentinel Mesa",
+      "lat": 37.018,
+      "lon": -110.119,
+      "x": -2134.1,
+      "z": -3673.6
+    },
+    {
+      "name": "Visitor Center Overlook",
+      "lat": 36.9818,
+      "lon": -110.1128,
+      "x": -1582.8,
+      "z": 356.2
+    },
+    {
+      "name": "US-163 Scenic Approach",
+      "lat": 37.007,
+      "lon": -110.155,
+      "x": -5335.3,
+      "z": -2449.0
+    }
+  ]
+}
