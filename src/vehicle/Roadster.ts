@@ -155,12 +155,12 @@ export class Roadster {
         opacity: 0.68,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
       })
     );
     this.contactShadow.rotation.x = -Math.PI / 2;
-    this.contactShadow.position.y = 0.08;
+    this.contactShadow.position.y = 0.04;
     this.group.add(this.contactShadow);
 
     // Undercarriage dark floorpan so wheel arches have solid depth
@@ -168,31 +168,28 @@ export class Roadster {
     underpan.position.set(0, 0.38, 0);
     this.bodyGroup.add(underpan);
 
-    // Sculpted side quarter panels with real curved wheel-well arches & sweeping 1957 tailfin profile!
-    // Drawn in XY where X = longitudinal Z (+forward), Y = height
+    // Sculpted side quarter panels with generous curved wheel-well arches so front wheels visibly turn with ZERO clipping!
     const makeSideWallShape = () => {
       const s = new THREE.Shape();
-      // Bottom silhouette with front (+1.42) & rear (-1.42) semicircular wheel arches
-      s.moveTo(-2.22, 0.42);
-      s.lineTo(-1.88, 0.40);
-      s.absarc(-1.42, 0.38, 0.46, Math.PI, 0, true); // rear wheel well
-      s.lineTo(0.96, 0.36);
-      s.absarc(1.42, 0.38, 0.46, Math.PI, 0, true); // front wheel well
-      s.lineTo(2.26, 0.42);
-      // Curved front nose -> hood eyebrow -> beltline -> open cockpit dip -> soaring 1957 tailfin!
+      s.moveTo(-2.22, 0.44);
+      s.lineTo(-1.92, 0.42);
+      s.absarc(-1.42, 0.40, 0.50, Math.PI, 0, true); // rear wheel well (radius 0.50m clears 0.37m tire cleanly)
+      s.lineTo(0.92, 0.40);
+      s.absarc(1.42, 0.40, 0.50, Math.PI, 0, true); // front wheel well (plenty of clearance for ±35° steering!)
+      s.lineTo(2.26, 0.44);
       s.quadraticCurveTo(2.34, 0.72, 2.22, 0.89);
       s.lineTo(0.58, 0.94);
-      s.quadraticCurveTo(0.28, 0.92, 0.05, 0.84); // graceful cockpit door dip
+      s.quadraticCurveTo(0.28, 0.92, 0.05, 0.84);
       s.lineTo(-0.76, 0.86);
-      s.quadraticCurveTo(-1.25, 0.98, -2.26, 1.18); // iconic swept 1957 tailfin rise!
-      s.quadraticCurveTo(-2.36, 0.88, -2.22, 0.42);
+      s.quadraticCurveTo(-1.25, 0.98, -2.26, 1.18);
+      s.quadraticCurveTo(-2.36, 0.88, -2.22, 0.44);
       return s;
     };
     const sideExtrude = new THREE.ExtrudeGeometry(makeSideWallShape(), {
-      depth: 0.24,
+      depth: 0.19,
       bevelEnabled: true,
-      bevelThickness: 0.06,
-      bevelSize: 0.04,
+      bevelThickness: 0.05,
+      bevelSize: 0.035,
       bevelSegments: 3,
       curveSegments: 16,
     });
@@ -200,12 +197,12 @@ export class Roadster {
     sideExtrude.rotateY(-Math.PI / 2);
 
     const leftWall = new THREE.Mesh(sideExtrude, bodyPaint);
-    leftWall.position.set(0.92, 0, 0); // outer edge near +0.96
+    leftWall.position.set(0.89, 0, 0); // outer edge near +0.94, inner well cleared nicely for steering tires!
     leftWall.castShadow = true;
     leftWall.receiveShadow = true;
 
     const rightWall = new THREE.Mesh(sideExtrude, bodyPaint);
-    rightWall.position.set(-0.68, 0, 0); // spans -0.68 to -0.92
+    rightWall.position.set(-0.70, 0, 0);
     rightWall.castShadow = true;
     rightWall.receiveShadow = true;
     this.bodyGroup.add(leftWall, rightWall);
@@ -557,13 +554,14 @@ export class Roadster {
     }
 
     // 4 Authentic Wide-Whitewall Tires with Textured Sidewalls & Spun-Chrome Spinner Hubcaps!
+    // Slightly wider track (±0.93) so front whitewalls clearly peek & turn cleanly inside wheel arches!
     const rubberTreadMat = new THREE.MeshStandardMaterial({ color: 0x161618, roughness: 0.92 });
     const wwSideMat = new THREE.MeshStandardMaterial({ map: getWhitewallSidewallTexture(), roughness: 0.52 });
     const wheelOffsets: [number, number, number][] = [
-      [0.88, 0.37, 1.42],  // FL (left is +X when facing +Z)
-      [-0.88, 0.37, 1.42], // FR
-      [0.88, 0.37, -1.42], // RL
-      [-0.88, 0.37, -1.42],// RR
+      [0.93, 0.37, 1.42],  // FL (left is +X when facing +Z)
+      [-0.93, 0.37, 1.42], // FR
+      [0.93, 0.37, -1.42], // RL
+      [-0.93, 0.37, -1.42],// RR
     ];
 
     wheelOffsets.forEach(([wx, wy, wz], i) => {
@@ -722,10 +720,11 @@ export class Roadster {
     this.currentSurface = terrain.getSurface(this.position.x, this.position.z);
     const blownCount = this.tires.filter((t) => t <= 0).length;
 
+    // Steering input (keyboard or analog gamepad stick) — crisp visual lock ±35° even while parked!
     const keySteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     const targetSteer = input.analogSteer && Math.abs(input.analogSteer) > 0.05 ? input.analogSteer : keySteer;
-    const steerLimit = 0.56 / (1 + Math.abs(this.speedMps) * 0.032);
-    this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer * steerLimit, clampedDt * 8.0);
+    const steerLimit = 0.62 / (1 + Math.abs(this.speedMps) * 0.018);
+    this.steerAngle = THREE.MathUtils.lerp(this.steerAngle, targetSteer * steerLimit, clampedDt * 9.5);
     this.steeringWheel.rotation.z = -this.steerAngle * 3.8;
 
     const maxSpeed =
@@ -810,8 +809,22 @@ export class Roadster {
       this.position.z = nextZ;
     }
 
-    const roadLift = this.currentSurface.type === 'paved' ? 0.22 : this.currentSurface.type === 'dirt' ? 0.14 : 0.0;
-    const groundY = terrain.getHeight(this.position.x, this.position.z) + roadLift;
+    // 4-wheel exact terrain + road ribbon sampling so tires NEVER clip through asphalt, dirt, or desert crests!
+    const cosY = Math.cos(this.yaw);
+    const sinY = Math.sin(this.yaw);
+    const sampleWheelY = (lx: number, lz: number) => {
+      const wx = this.position.x + lx * cosY + lz * sinY;
+      const wz = this.position.z - lx * sinY + lz * cosY;
+      return terrain.getDriveHeight(wx, wz);
+    };
+    const hFL = sampleWheelY(0.93, 1.42);
+    const hFR = sampleWheelY(-0.93, 1.42);
+    const hRL = sampleWheelY(0.93, -1.42);
+    const hRR = sampleWheelY(-0.93, -1.42);
+    const hCenter = terrain.getDriveHeight(this.position.x, this.position.z);
+    const avg4 = (hFL + hFR + hRL + hRR) * 0.25;
+    // Plant rubber solidly ON top of the road crown (no clipping, no floating!)
+    const groundY = Math.max(hCenter, avg4) + 0.015;
     this.position.y = groundY + this.liftAltitude;
 
     const absSpeed = Math.abs(this.speedMps);
@@ -877,12 +890,14 @@ export class Roadster {
       this.gearDisplay = String(this.currentGear);
     }
 
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const targetPitch = Math.asin(THREE.MathUtils.clamp(-(normal.x * fwd.x + normal.z * fwd.z), -0.5, 0.5)) - accel * 0.004;
-    const blownRoll = (this.tires[0] <= 0 || this.tires[2] <= 0 ? 0.07 : 0) - (this.tires[1] <= 0 || this.tires[3] <= 0 ? 0.07 : 0);
+    // Exact 4-wheel pitch & roll derived from the actual wheel contact points on the road/terrain!
+    const roadPitch = Math.atan2(((hRL + hRR) * 0.5) - ((hFL + hFR) * 0.5), 2.84);
+    const roadRoll = Math.atan2(((hFL + hRL) * 0.5) - ((hFR + hRR) * 0.5), 1.86);
+    const targetPitch = THREE.MathUtils.clamp(roadPitch, -0.5, 0.5) - accel * 0.004;
+    const blownRoll = (this.tires[0] <= 0 || this.tires[2] <= 0 ? 0.06 : 0) - (this.tires[1] <= 0 || this.tires[3] <= 0 ? 0.06 : 0);
     const targetRoll =
-      Math.asin(THREE.MathUtils.clamp(normal.x * right.x + normal.z * right.z, -0.5, 0.5)) +
-      this.steerAngle * Math.min(absSpeed, 25) * 0.005 +
+      THREE.MathUtils.clamp(roadRoll, -0.5, 0.5) +
+      this.steerAngle * Math.min(absSpeed, 25) * 0.0045 +
       blownRoll;
 
     if (this.liftAltitude > 0.3) {
@@ -935,11 +950,17 @@ export class Roadster {
     this.gearStick.rotation.z = THREE.MathUtils.lerp(this.gearStick.rotation.z, targetStickZ, dt * 10);
 
     this.wheelSpin += (this.speedMps / 0.37) * dt;
+    // Rotate front wheel knuckles cleanly left/right on steering input (FL & FR pivots)
+    this.frontWheelPivots[0].rotation.order = 'YXZ';
+    this.frontWheelPivots[1].rotation.order = 'YXZ';
     this.frontWheelPivots[0].rotation.y = this.steerAngle;
     this.frontWheelPivots[1].rotation.y = this.steerAngle;
     for (let i = 0; i < 4; i++) {
+      const flat = this.tires[i] <= 0;
       this.wheelMeshes[i].rotation.x = this.wheelSpin;
-      this.wheelMeshes[i].scale.set(1, this.tires[i] <= 0 ? 0.78 : 1, this.tires[i] <= 0 ? 0.78 : 1);
+      this.wheelMeshes[i].scale.set(1, flat ? 0.80 : 1, flat ? 0.80 : 1);
+      // Keep bottom of flattened tire resting on road instead of floating/sinking
+      this.wheelMeshes[i].position.y = flat ? -0.37 * 0.20 : 0;
     }
   }
 

@@ -421,13 +421,25 @@ export class LandmarksAndBuildings {
       roughness: 0.42,
     });
 
+    const isNearFeature = (x: number, z: number, minDist = 20): boolean =>
+      this.features.some((f) => Math.hypot(f.x - x, f.z - z) < minDist);
+
     const pts: Array<[number, number, number]> = [];
-    for (const way of terrain.roads.paved) {
-      for (let i = 0; i < way.points.length - 1; i += 8) {
-        const [x, z] = way.points[i];
-        const [nx, nz] = way.points[i + 1];
-        if (Math.hypot(x, z) < terrain.meta.perimeterRadiusM - 300) {
+    const pavedPolys =
+      terrain.smoothPavedPolys.length > 0
+        ? terrain.smoothPavedPolys
+        : terrain.roads.paved.map((w) => w.points);
+    for (const wayPts of pavedPolys) {
+      let acc = 0;
+      for (let i = 0; i < wayPts.length - 1; i++) {
+        const [x, z] = wayPts[i];
+        const [nx, nz] = wayPts[i + 1];
+        const segLen = Math.hypot(nx - x, nz - z);
+        if (acc >= 160 && segLen > 0.2 && Math.hypot(x, z) < terrain.meta.perimeterRadiusM - 300) {
           pts.push([x, z, Math.atan2(nx - x, nz - z)]);
+          acc = 0;
+        } else {
+          acc += segLen;
         }
       }
     }
@@ -436,20 +448,22 @@ export class LandmarksAndBuildings {
     const shieldGeo = new THREE.BoxGeometry(0.68, 0.78, 0.06);
     const count = Math.min(pts.length, 64);
     const posts = new THREE.InstancedMesh(postGeo, postMat, count);
+    let placedCount = 0;
     const dummy = new THREE.Object3D();
 
     for (let i = 0; i < count; i++) {
       const [x, z, yaw] = pts[i];
       const rx = -Math.cos(yaw);
       const rz = Math.sin(yaw);
-      const ox = x + rx * 7.2;
-      const oz = z + rz * 7.2;
+      const ox = x + rx * 7.8;
+      const oz = z + rz * 7.8;
+      if (terrain.isNearAnyRoad(ox, oz, 2.2) || isNearFeature(ox, oz, 22)) continue;
       const y = terrain.getHeight(ox, oz);
 
       dummy.position.set(ox, y + 1.25, oz);
       dummy.rotation.set(0, yaw, 0);
       dummy.updateMatrix();
-      posts.setMatrixAt(i, dummy.matrix);
+      posts.setMatrixAt(placedCount++, dummy.matrix);
 
       // Authentic shield / diamond signs on individual planes facing oncoming drivers
       const isDiamond = i % 4 === 2;
@@ -458,23 +472,75 @@ export class LandmarksAndBuildings {
         isDiamond ? new THREE.BoxGeometry(0.68, 0.68, 0.05) : shieldGeo,
         isDiamond ? diamondMat : isNorth ? utahMat : azMat
       );
-      signMesh.position.set(ox, y + 2.25, oz);
+      signMesh.position.set(ox - Math.sin(yaw) * 0.11, y + 2.25, oz - Math.cos(yaw) * 0.11);
       signMesh.rotation.y = yaw + Math.PI;
       if (isDiamond) signMesh.rotation.z = Math.PI / 4;
       this.group.add(signMesh);
     }
+    posts.count = placedCount;
     this.group.add(posts);
   }
 
-  /** Classic 1957 roadside Burma-Shave rhyme signs & weathered wooden highway telegraph poles */
+  /** Classic 1957 roadside Burma-Shave rhyme signs & telegraph poles strictly following the OUTER side of the actual curving highway! */
   private buildBurmaShaveAndUtilityPoles(terrain: TerrainSystem): void {
     const spawn = terrain.getScenicSpawn();
-    const rx = -spawn.roadDir.z;
-    const rz = spawn.roadDir.x;
-    const yaw = spawn.yaw;
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3e27, roughness: 0.92 });
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x26221e, transparent: true, opacity: 0.72 });
+    const isNearFeature = (x: number, z: number, minDist = 22): boolean =>
+      this.features.some((f) => Math.hypot(f.x - x, f.z - z) < minDist);
 
-    // Classic 5-board 1957 Burma-Shave series along the right shoulder just ahead of the Gas Station!
+    // Use the exact cached Chaikin-smoothed paved highway polyline rendered by TerrainSystem
+    const pavedPolys =
+      terrain.smoothPavedPolys.length > 0
+        ? terrain.smoothPavedPolys
+        : terrain.roads.paved.map((w) => terrain.smoothPolyline(w.points, 3));
+    let smoothPts = pavedPolys[0];
+    let sStart = 0;
+    let sBest = Infinity;
+    for (const poly of pavedPolys) {
+      if (poly.length < 4) continue;
+      for (let i = 0; i < poly.length; i++) {
+        const d = Math.hypot(poly[i][0] - spawn.pos.x, poly[i][1] - spawn.pos.z);
+        if (d < sBest) {
+          sBest = d;
+          smoothPts = poly;
+          sStart = i;
+        }
+      }
+    }
+
+    // Determine forward index direction along smoothed highway matching spawn.roadDir
+    const pA = smoothPts[Math.max(0, sStart - 1)];
+    const pB = smoothPts[Math.min(smoothPts.length - 1, sStart + 1)];
+    const wayDir = new THREE.Vector3(pB[0] - pA[0], 0, pB[1] - pA[1]).normalize();
+    const stepSign = wayDir.dot(spawn.roadDir) >= 0 ? 1 : -1;
+
+    // Collect samples with tangent (tx, tz) ALWAYS pointing in the forward spawn.roadDir direction
+    const samples: Array<{ x: number; z: number; tx: number; tz: number; d: number }> = [];
+    const collect = (dir: number, maxLen: number) => {
+      const fwdSign = dir === stepSign ? 1 : -1;
+      let acc = 0;
+      let idx = sStart;
+      const out: Array<{ x: number; z: number; tx: number; tz: number; d: number }> = [];
+      while (idx + dir >= 0 && idx + dir < smoothPts.length && acc < maxLen) {
+        const [x0, z0] = smoothPts[idx];
+        const [x1, z1] = smoothPts[idx + dir];
+        const segLen = Math.hypot(x1 - x0, z1 - z0);
+        if (segLen > 0.2) {
+          const tx = ((x1 - x0) / segLen) * fwdSign;
+          const tz = ((z1 - z0) / segLen) * fwdSign;
+          out.push({ x: x1, z: z1, tx, tz, d: (acc + segLen) * fwdSign });
+          acc += segLen;
+        }
+        idx += dir;
+      }
+      return out;
+    };
+    const behind = collect(-stepSign, 140).reverse();
+    const ahead = collect(stepSign, 900);
+    samples.push(...behind, ...ahead);
+
+    // 1. Place 5-board 1957 Burma-Shave rhyme along the RIGHT shoulder past Valley Rim Gas & Diner!
     const rhymes: Array<[string, string]> = [
       ['FLYING SAUCERS', 'IN THE SKY'],
       ['KEEP YOUR EYES', 'ON US-163'],
@@ -483,10 +549,17 @@ export class LandmarksAndBuildings {
       ['BURMA-SHAVE', '1957'],
     ];
     rhymes.forEach(([l1, l2], idx) => {
-      const dist = 105 + idx * 32;
-      const sx = spawn.pos.x + spawn.roadDir.x * dist + rx * 6.8;
-      const sz = spawn.pos.z + spawn.roadDir.z * dist + rz * 6.8;
+      const targetD = 125 + idx * 34;
+      const smp = samples.find((s) => s.d >= targetD);
+      if (!smp) return;
+      // In Three.js (+X East, +Y Up, +Z South): driver RIGHT = F x U = (-tz, 0, tx)
+      const rx = -smp.tz;
+      const rz = smp.tx;
+      const sx = smp.x + rx * 7.8;
+      const sz = smp.z + rz * 7.8;
+      if (terrain.isNearAnyRoad(sx, sz, 2.2) || isNearFeature(sx, sz, 20)) return;
       const sy = terrain.getHeight(sx, sz);
+      const yaw = Math.atan2(smp.tx, smp.tz);
 
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.2, 6), woodMat);
       post.position.set(sx, sy + 1.1, sz);
@@ -494,20 +567,43 @@ export class LandmarksAndBuildings {
         new THREE.BoxGeometry(2.1, 0.85, 0.08),
         new THREE.MeshStandardMaterial({ map: getSignTexture('burma', l1, l2), roughness: 0.55 })
       );
-      board.position.set(sx, sy + 1.95, sz);
+      board.position.set(sx - smp.tx * 0.11, sy + 1.95, sz - smp.tz * 0.11);
       board.rotation.y = yaw + Math.PI;
       this.group.add(post, board);
     });
 
-    // Wooden desert telegraph/power poles with crossarms running parallel along the highway!
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x26221e, transparent: true, opacity: 0.72 });
-    const prevTops: Array<[THREE.Vector3, THREE.Vector3]> = [];
-    for (let i = -2; i <= 14; i++) {
-      const dist = i * 55;
-      const px = spawn.pos.x + spawn.roadDir.x * dist - rx * 11.5;
-      const pz = spawn.pos.z + spawn.roadDir.z * dist - rz * 11.5;
-      const py = terrain.getHeight(px, pz);
+    // 2. Place weathered telegraph poles strictly along the LEFT outer side of the ACTUAL smoothed highway,
+    //    guaranteed clear of ALL paved & dirt roads, buildings, and with zero wires crossing asphalt!
+    const poleSpacing = 42;
+    let lastPlacedD = -9999;
+    let prevTops: [THREE.Vector3, THREE.Vector3] | null = null;
+    for (const smp of samples) {
+      if (smp.d - lastPlacedD < poleSpacing) continue;
+      // In Three.js (+X East, +Y Up, +Z South): driver LEFT = U x F = (tz, 0, -tx)
+      const leftX = smp.tz;
+      const leftZ = -smp.tx;
 
+      // Try progressive lateral setbacks so poles stay well outside paved/dirt ribbons even on tight bends
+      let px = 0;
+      let pz = 0;
+      let foundSpot = false;
+      for (const offset of [12.5, 16.0, 19.5]) {
+        const cx = smp.x + leftX * offset;
+        const cz = smp.z + leftZ * offset;
+        if (!terrain.isNearAnyRoad(cx, cz, 3.8) && !isNearFeature(cx, cz, 22)) {
+          px = cx;
+          pz = cz;
+          foundSpot = true;
+          break;
+        }
+      }
+      if (!foundSpot) {
+        prevTops = null;
+        continue;
+      }
+
+      const py = terrain.getHeight(px, pz);
+      const yaw = Math.atan2(smp.tx, smp.tz);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 8.8, 7), woodMat);
       pole.position.set(px, py + 4.3, pz);
       const crossarm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.14), woodMat);
@@ -515,21 +611,38 @@ export class LandmarksAndBuildings {
       crossarm.rotation.y = yaw;
       this.group.add(pole, crossarm);
 
-      const offX = rx * 0.95;
-      const offZ = rz * 0.95;
+      const offX = leftX * 0.92;
+      const offZ = leftZ * 0.92;
       const insL = new THREE.Vector3(px - offX, py + 8.2, pz - offZ);
       const insR = new THREE.Vector3(px + offX, py + 8.2, pz + offZ);
-      if (prevTops.length > 0) {
-        const [pL, pR] = prevTops[prevTops.length - 1];
-        for (const [a, b] of [[pL, insL], [pR, insR]]) {
-          const mid = a.clone().lerp(b, 0.5);
-          mid.y -= 0.75; // authentic catenary sag
-          const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-          const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(8));
-          this.group.add(new THREE.Line(geo, wireMat));
+
+      // Verify BOTH wire chords stay strictly clear of ALL smoothed paved & dirt roads along 17 sample points (~2.6m steps)
+      if (prevTops) {
+        let wireSafe = true;
+        for (const [a, b] of [[prevTops[0], insL], [prevTops[1], insR]]) {
+          for (let s = 1; s < 16; s++) {
+            const t = s / 16;
+            const wx = a.x + (b.x - a.x) * t;
+            const wz = a.z + (b.z - a.z) * t;
+            if (terrain.isNearAnyRoad(wx, wz, 2.0)) {
+              wireSafe = false;
+              break;
+            }
+          }
+          if (!wireSafe) break;
+        }
+        if (wireSafe) {
+          for (const [a, b] of [[prevTops[0], insL], [prevTops[1], insR]]) {
+            const mid = a.clone().lerp(b, 0.5);
+            mid.y -= 0.62;
+            const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+            const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(8));
+            this.group.add(new THREE.Line(geo, wireMat));
+          }
         }
       }
-      prevTops.push([insL, insR]);
+      prevTops = [insL, insR];
+      lastPlacedD = smp.d;
     }
   }
 }

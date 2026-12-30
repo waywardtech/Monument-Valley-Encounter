@@ -414,27 +414,91 @@ html, body {
   cursor: pointer;
 }
 
-.env-controls select, .env-controls button {
-  background: linear-gradient(180deg, #eef4f8 0%, #b7c3cb 52%, #87949d 100%);
-  color: #161b1e;
-  border: 1px solid #3c444a;
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-family: monospace;
-  font-size: 10.5px;
-  font-weight: 800;
+/* 1957 Automotive Die-Cast Metallic Push Buttons (recessed Bakelite well + ribbed chrome plunger + detent travel!) */
+.env-controls select,
+.env-controls button,
+.preset-btn,
+.radio-pwr,
+#btn-spare,
+.map-header button,
+.help-card button,
+.end-card button,
+#btn-start-drive {
+  position: relative;
+  font-family: 'Courier New', monospace;
+  font-weight: 900;
+  letter-spacing: 0.5px;
   cursor: pointer;
-  box-shadow: 0 2px 0 #2e3439, inset 0 1px 0 #fff;
+  color: #0e1316;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  border-radius: 3px;
+  border: 1.5px solid #2b3237;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0 1px, rgba(0, 0, 0, 0.035) 1px 2.5px),
+    linear-gradient(180deg, #fafdff 0%, #e4ebf0 22%, #c1ccd4 50%, #e9f0f5 58%, #adb9c4 84%, #75818c 100%);
+  box-shadow:
+    0 3px 0 #1f2428,
+    0 4px 7px rgba(0, 0, 0, 0.58),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.35),
+    0 0 0 1.5px rgba(14, 17, 19, 0.85);
+  transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.1s ease;
 }
 
-.env-controls button:hover, .env-controls select:hover {
-  background: linear-gradient(180deg, #fff5d6 0%, #e5b868 100%);
+.env-controls select,
+.env-controls button {
+  padding: 4px 9px;
+  font-size: 10.5px;
+}
+
+.env-controls button:hover,
+.env-controls select:hover,
+.preset-btn:hover,
+.radio-pwr:hover {
+  filter: brightness(1.06);
+}
+
+.env-controls button:active,
+.preset-btn:active,
+.preset-btn.active,
+.radio-pwr.on,
+#btn-spare:active,
+#btn-start-drive:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #1a1f23,
+    0 1px 3px rgba(0, 0, 0, 0.72),
+    inset 0 2px 3px rgba(0, 0, 0, 0.32),
+    0 0 0 1.5px rgba(12, 15, 17, 0.95);
+}
+
+.preset-btn.active,
+.radio-pwr.on {
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0 1px, rgba(0, 0, 0, 0.06) 1px 2.5px),
+    linear-gradient(180deg, #fff1c2 0%, #f0ca72 30%, #c89238 56%, #e8be66 80%, #996a22 100%);
+  color: #241604;
 }
 
 #btn-ufo {
-  background: linear-gradient(180deg, #98ffd0 0%, #2eb87a 52%, #197a4f 100%);
-  color: #062114;
-  border-color: #155c3c;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0 1px, rgba(0, 0, 0, 0.06) 1px 2.5px),
+    linear-gradient(180deg, #c6ffe5 0%, #6ef0b4 22%, #2fb076 52%, #5ce0a3 72%, #1d754e 100%);
+  color: #052214;
+  border-color: #0f422b;
+}
+
+#btn-start-drive,
+#btn-spare,
+.map-header button,
+.help-card button,
+.end-card button {
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0 1px, rgba(0, 0, 0, 0.08) 1px 2.5px),
+    linear-gradient(180deg, #f29072 0%, #d44222 24%, #9e2212 56%, #c83e20 80%, #681409 100%);
+  color: #fff6e0;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.65);
+  border-color: #4f1208;
 }
 
 /* Embossed 1957 Porcelain Road-Hazard Alert Banner */
@@ -661,14 +725,8 @@ html, body {
 }
 
 #btn-spare {
-  background: linear-gradient(180deg, #e04d2c, #a82a12);
-  color: #fff;
-  border: 1px solid #f7caa8;
-  border-radius: 4px;
-  padding: 2px 7px;
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
+  padding: 2px 8px;
+  font-size: 9.5px;
 }
 
 /* Center 1957 Corvette/Thunderbird Triple-Pod Chrome Analog Cluster */
@@ -766,18 +824,7 @@ html, body {
 
 .radio-pwr {
   font-size: 8.5px;
-  font-weight: 800;
   padding: 2px 7px;
-  border-radius: 99px;
-  border: 1.5px solid #c5cfd6;
-  background: linear-gradient(180deg, #4b5359, #1d2124);
-  color: #9ba5ac;
-  cursor: pointer;
-}
-.radio-pwr.on {
-  border-color: #f4c06d;
-  color: #ffe3a8;
-  box-shadow: 0 0 6px rgba(244, 192, 109, 0.45);
 }
 
 .radio-face-row {
@@ -861,22 +908,8 @@ html, body {
 }
 
 .preset-btn {
-  background: linear-gradient(180deg, #f2f7fa 0%, #b5c0c8 50%, #808c96 100%);
-  color: #161b1e;
-  border: 1px solid #454e55;
-  border-radius: 3px;
-  padding: 2px 0;
-  font-family: monospace;
+  padding: 3px 0;
   font-size: 10px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 2px 0 #363d42, inset 0 1px 0 #fff;
-}
-
-.preset-btn.active {
-  background: linear-gradient(180deg, #fae09a 0%, #d49434 100%);
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 #363d42;
 }
 
 .radio-info {
@@ -1022,13 +1055,6 @@ html, body {
 .help-card button, .end-card button {
   width: 100%;
   padding: 10px;
-  border: 2px solid #f7dfad;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #d64222 0%, #9c2212 100%);
-  color: #fff8ea;
-  font-family: Georgia, serif;
-  font-weight: 800;
+  font-size: 12.5px;
   letter-spacing: 1.2px;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(120, 28, 12, 0.35);
 }

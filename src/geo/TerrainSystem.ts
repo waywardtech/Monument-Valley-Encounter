@@ -43,6 +43,8 @@ export interface SurfaceSample {
 export class TerrainSystem {
   public meta!: GeoMeta;
   public roads!: RoadData;
+  public smoothPavedPolys: [number, number][][] = [];
+  public smoothDirtPolys: [number, number][][] = [];
   public heights!: Float32Array; // meters relative to minElevationM
   public maskData!: Uint8ClampedArray;
   public maskSize = 2048;
@@ -229,6 +231,15 @@ export class TerrainSystem {
     return true;
   }
 
+  /** Return the exact visual height including road ribbon lift so tires rest cleanly ON asphalt/dirt! */
+  public getDriveHeight(x: number, z: number): number {
+    const h = this.getHeight(x, z);
+    const surf = this.getSurface(x, z);
+    if (surf.type === 'paved') return h + 0.16;
+    if (surf.type === 'dirt') return h + 0.09;
+    return h;
+  }
+
   /** Find a scenic spawn point on the main paved highway (SR-47 / US-163) aligned to the right-hand lane facing the Mittens */
   public getScenicSpawn(): { pos: THREE.Vector3; yaw: number; roadDir: THREE.Vector3 } {
     const mitten = this.meta.landmarks.find((l) => l.name === 'West Mitten Butte');
@@ -239,8 +250,11 @@ export class TerrainSystem {
     let bestDir = new THREE.Vector3(0.75, 0, -0.66).normalize();
     let bestScore = Infinity;
 
-    for (const way of this.roads.paved) {
-      const pts = way.points;
+    const pavedPolys =
+      this.smoothPavedPolys.length > 0
+        ? this.smoothPavedPolys
+        : this.roads.paved.map((w) => w.points);
+    for (const pts of pavedPolys) {
       if (pts.length < 3) continue;
       for (let i = 1; i < pts.length - 1; i++) {
         const pt = pts[i];
@@ -513,38 +527,101 @@ export class TerrainSystem {
     this.mesh.frustumCulled = false;
   }
 
-  /** Build crisp 3D terrain-conforming road ribbon meshes along all real OSM paved & dirt ways */
+  /** Smooth raw OSM polylines with 2 passes of Chaikin corner-cutting for sweeping engineered highway curves */
+  public smoothPolyline(pts: [number, number][], iterations = 2): [number, number][] {
+    let cur = pts;
+    for (let it = 0; it < iterations; it++) {
+      if (cur.length < 3) break;
+      const next: [number, number][] = [cur[0]];
+      for (let i = 0; i < cur.length - 1; i++) {
+        const [x0, z0] = cur[i];
+        const [x1, z1] = cur[i + 1];
+        next.push([x0 * 0.75 + x1 * 0.25, z0 * 0.75 + z1 * 0.25]);
+        next.push([x0 * 0.25 + x1 * 0.75, z0 * 0.25 + z1 * 0.75]);
+      }
+      next.push(cur[cur.length - 1]);
+      cur = next;
+    }
+    return cur;
+  }
+
+  /** Exact geometric check against ALL smoothed paved (halfWidth 4.9m) & dirt (4.4m) road ribbons */
+  public isNearAnyRoad(x: number, z: number, marginM = 2.5): boolean {
+    const checkList = (polys: [number, number][][], halfW: number) => {
+      const thresh = halfW + marginM;
+      const threshSq = thresh * thresh;
+      for (const pts of polys) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i];
+          const [bx, bz] = pts[i + 1];
+          // Quick bounding-box reject
+          if (x < Math.min(ax, bx) - thresh || x > Math.max(ax, bx) + thresh ||
+              z < Math.min(az, bz) - thresh || z > Math.max(az, bz) + thresh) continue;
+          const abx = bx - ax;
+          const abz = bz - az;
+          const abLenSq = abx * abx + abz * abz;
+          const t = abLenSq > 0.001 ? Math.max(0, Math.min(1, ((x - ax) * abx + (z - az) * abz) / abLenSq)) : 0;
+          const cx = ax + abx * t;
+          const cz = az + abz * t;
+          const dx = x - cx;
+          const dz = z - cz;
+          if (dx * dx + dz * dz < threshSq) return true;
+        }
+      }
+      return false;
+    };
+    const paved = this.smoothPavedPolys.length > 0 ? this.smoothPavedPolys : this.roads.paved.map((w) => w.points);
+    const dirt = this.smoothDirtPolys.length > 0 ? this.smoothDirtPolys : this.roads.dirt.map((w) => w.points);
+    return checkList(paved, 4.9) || checkList(dirt, 4.4);
+  }
+
+  /** Build crisp 3D terrain-conforming road ribbon meshes along Chaikin-smoothed OSM paved & dirt ways */
   private buildRoadRibbons(): void {
-    const buildLayer = (ways: RoadWay[], halfWidth: number, tex: THREE.CanvasTexture, uvLenM: number, yOffset: number, roughness: number, polyOffset: number) => {
+    // Cache exact Chaikin-smoothed polylines so road ribbons, spawn, signs, poles & wires share identical geometry
+    this.smoothPavedPolys = this.roads.paved
+      .filter((w) => w.points.length >= 2)
+      .map((w) => this.smoothPolyline(w.points, 3));
+    this.smoothDirtPolys = this.roads.dirt
+      .filter((w) => w.points.length >= 2)
+      .map((w) => this.smoothPolyline(w.points, 3));
+
+    const buildLayer = (polys: [number, number][][], halfWidth: number, tex: THREE.CanvasTexture, uvLenM: number, yOffset: number, roughness: number, polyOffset: number) => {
       const positions: number[] = [];
       const uvs: number[] = [];
       const indices: number[] = [];
       let vCursor = 0;
 
       const maxR = this.meta.perimeterRadiusM + 120;
-      for (const way of ways) {
-        if (way.points.length < 2) continue;
-        // Resample segments every ~14m so ribbons conform smoothly across desert dips & rises
+      for (const smoothPts of polys) {
+        if (smoothPts.length < 2) continue;
         const resampled: Array<[number, number, number]> = [];
         let distAcc = 0;
-        for (let i = 0; i < way.points.length - 1; i++) {
-          const [x0, z0] = way.points[i];
-          const [x1, z1] = way.points[i + 1];
+        for (let i = 0; i < smoothPts.length - 1; i++) {
+          const [x0, z0] = smoothPts[i];
+          const [x1, z1] = smoothPts[i + 1];
           if (Math.hypot(x0, z0) > maxR && Math.hypot(x1, z1) > maxR) continue;
           const segLen = Math.hypot(x1 - x0, z1 - z0);
-          if (segLen < 0.5) continue;
-          const steps = Math.max(1, Math.ceil(segLen / 14.0));
+          if (segLen < 0.4) continue;
+          const steps = Math.max(1, Math.ceil(segLen / 9.0));
           for (let s = 0; s < steps; s++) {
             const t = s / steps;
             resampled.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, distAcc + segLen * t]);
           }
           distAcc += segLen;
         }
-        const last = way.points[way.points.length - 1];
+        const last = smoothPts[smoothPts.length - 1];
         if (Math.hypot(last[0], last[1]) <= maxR) {
           resampled.push([last[0], last[1], distAcc]);
         }
         if (resampled.length < 2) continue;
+
+        // Smooth centerline heights slightly to avoid vertical kinks
+        const rawY = resampled.map(([x, z]) => this.getHeight(x, z));
+        const smoothY = rawY.map((y, i) => {
+          const prev = rawY[Math.max(0, i - 1)];
+          const next = rawY[Math.min(rawY.length - 1, i + 1)];
+          return prev * 0.25 + y * 0.5 + next * 0.25;
+        });
 
         const baseVertex = vCursor;
         for (let i = 0; i < resampled.length; i++) {
@@ -561,9 +638,9 @@ export class TerrainSystem {
           const lz = z - nz * halfWidth;
           const rx = x + nx * halfWidth;
           const rz = z + nz * halfWidth;
-          const ly = this.getHeight(lx, lz) + yOffset;
-          const ry = this.getHeight(rx, rz) + yOffset;
-          const cy = this.getHeight(x, z) + yOffset + 0.04; // slight road crown!
+          const cy = Math.max(this.getHeight(x, z), smoothY[i]) + yOffset + 0.03;
+          const ly = Math.max(this.getHeight(lx, lz), smoothY[i] - 0.12) + yOffset;
+          const ry = Math.max(this.getHeight(rx, rz), smoothY[i] - 0.12) + yOffset;
 
           positions.push(lx, ly, lz, x, cy, z, rx, ry, rz);
           const v = d / uvLenM;
@@ -603,9 +680,9 @@ export class TerrainSystem {
     };
 
     // Dirt graded roads first (Valley Drive 17-mile scenic loop)
-    buildLayer(this.roads.dirt, 4.6, getDirtRoadTexture(), 14.0, 0.14, 0.96, -1);
-    // Paved 1957 SR-47 / US-163 highway on top with crisp white dashed centerline & red-dust verges
-    buildLayer(this.roads.paved, 5.8, getAsphaltRoadTexture(), 16.0, 0.22, 0.86, -2);
+    buildLayer(this.smoothDirtPolys, 4.4, getDirtRoadTexture(), 14.0, 0.08, 0.96, -1);
+    // Paved 1957 SR-47 / US-163 highway (9.8m total incl. sandy shoulders -> 24ft asphalt, exact 40ft / 12.2m stripe repeat!)
+    buildLayer(this.smoothPavedPolys, 4.9, getAsphaltRoadTexture(), 12.2, 0.14, 0.86, -2);
   }
 
   private buildDesertProps(): void {

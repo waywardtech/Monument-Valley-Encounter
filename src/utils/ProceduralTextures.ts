@@ -36,87 +36,87 @@ function seededRand(seed: number): () => number {
   };
 }
 
-/** Weathered 1957 bituminous asphalt with aggregate, wheel tracks, red dust verges & pre-1971 WHITE dashed centerline */
+/** Weathered 1957 bituminous asphalt — accurate 1948 MUTCD scale (24ft paved, 4in white edge & 15ft/25ft dashed centerline!) */
 export function getAsphaltRoadTexture(): THREE.CanvasTexture {
-  const key = 'asphalt_1957';
+  const key = 'asphalt_1957_v2';
   if (cache.has(key)) return cache.get(key)!;
   const [c, ctx] = makeCanvas(512, 512);
   const rand = seededRand(195701);
 
-  // Feathered sandy red-earth desert shoulder at edges
+  // Across 512px (= 9.8m total width): ~7.3m (24ft) asphalt pavement from x=66..446, red-earth verges outside
   const grad = ctx.createLinearGradient(0, 0, 512, 0);
-  grad.addColorStop(0.0, 'rgba(155,82,48,0.0)');
-  grad.addColorStop(0.06, 'rgba(148,78,46,0.92)');
-  grad.addColorStop(0.11, 'rgba(72,66,64,1.0)');
+  grad.addColorStop(0.0, 'rgba(152,78,44,0.0)');
+  grad.addColorStop(0.07, 'rgba(148,76,44,0.88)');
+  grad.addColorStop(0.12, 'rgba(66,60,58,1.0)');
   grad.addColorStop(0.15, '#3b3939');
-  grad.addColorStop(0.5, '#383636');
+  grad.addColorStop(0.5, '#373536');
   grad.addColorStop(0.85, '#3b3939');
-  grad.addColorStop(0.89, 'rgba(72,66,64,1.0)');
-  grad.addColorStop(0.94, 'rgba(148,78,46,0.92)');
-  grad.addColorStop(1.0, 'rgba(155,82,48,0.0)');
+  grad.addColorStop(0.88, 'rgba(66,60,58,1.0)');
+  grad.addColorStop(0.93, 'rgba(148,76,44,0.88)');
+  grad.addColorStop(1.0, 'rgba(152,78,44,0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
   // Subtle darker polished twin wheel tracks in both lanes
-  for (const laneX of [130, 200, 312, 382]) {
-    const wg = ctx.createLinearGradient(laneX - 24, 0, laneX + 24, 0);
+  for (const laneX of [138, 198, 314, 374]) {
+    const wg = ctx.createLinearGradient(laneX - 20, 0, laneX + 20, 0);
     wg.addColorStop(0, 'rgba(0,0,0,0)');
-    wg.addColorStop(0.5, 'rgba(18,17,17,0.34)');
+    wg.addColorStop(0.5, 'rgba(16,15,15,0.32)');
     wg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = wg;
-    ctx.fillRect(laneX - 24, 0, 48, 512);
+    ctx.fillRect(laneX - 20, 0, 40, 512);
   }
 
   // Crushed stone & blown red-sand aggregate speckles
   for (let i = 0; i < 16000; i++) {
     const x = 32 + rand() * 448;
     const y = rand() * 512;
-    const edgeDust = Math.abs(x - 256) > 175 ? (Math.abs(x - 256) - 175) / 55 : 0;
-    if (edgeDust > 0 && rand() < edgeDust * 0.8) {
+    const edgeDust = Math.abs(x - 256) > 176 ? (Math.abs(x - 256) - 176) / 54 : 0;
+    if (edgeDust > 0 && rand() < edgeDust * 0.85) {
       const r = 135 + Math.floor(rand() * 45);
       const g = 68 + Math.floor(rand() * 32);
       const b = 38 + Math.floor(rand() * 20);
       ctx.fillStyle = `rgba(${r},${g},${b},0.65)`;
     } else {
-      const v = 38 + Math.floor(rand() * 68);
-      const warm = Math.floor(rand() * 14);
-      ctx.fillStyle = `rgba(${v + warm},${v + Math.floor(warm * 0.5)},${v},0.48)`;
+      const v = 38 + Math.floor(rand() * 64);
+      const warm = Math.floor(rand() * 12);
+      ctx.fillStyle = `rgba(${v + warm},${v + Math.floor(warm * 0.5)},${v},0.46)`;
     }
-    const sz = rand() > 0.85 ? 2 : 1;
+    const sz = rand() > 0.86 ? 2 : 1;
     ctx.fillRect(x, y, sz, sz);
   }
 
   // Hairline tar-sealed thermal cracks
-  ctx.strokeStyle = 'rgba(20,18,18,0.65)';
-  ctx.lineWidth = 1.6;
-  for (let k = 0; k < 5; k++) {
-    let cx = 80 + rand() * 352;
+  ctx.strokeStyle = 'rgba(20,18,18,0.58)';
+  ctx.lineWidth = 1.4;
+  for (let k = 0; k < 4; k++) {
+    let cx = 92 + rand() * 328;
     let cy = rand() * 512;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let s = 0; s < 10; s++) {
-      cx += (rand() - 0.5) * 34;
-      cy += 18 + rand() * 24;
+    for (let s = 0; s < 9; s++) {
+      cx += (rand() - 0.5) * 30;
+      cy += 20 + rand() * 26;
       ctx.lineTo(cx, cy);
     }
     ctx.stroke();
   }
 
-  // Authentic 1957 shoulder edge lines (faded white, pre-1971 MUTCD)
-  ctx.fillStyle = 'rgba(232,226,208,0.52)';
-  ctx.fillRect(68, 0, 7, 512);
-  ctx.fillRect(437, 0, 7, 512);
+  // Authentic 1957 4-inch (~0.10m) white edge lines -> 5px wide on 512px (=9.8m) canvas
+  ctx.fillStyle = 'rgba(232,226,208,0.62)';
+  ctx.fillRect(76, 0, 5, 512);
+  ctx.fillRect(431, 0, 5, 512);
 
-  // Authentic 1957 dashed white centerline (yellow centerlines weren't mandated nationwide until 1971!)
-  ctx.fillStyle = 'rgba(240,235,216,0.88)';
-  ctx.fillRect(250, 40, 12, 195);
-  ctx.fillRect(250, 296, 12, 175);
+  // Authentic 1957 MUTCD dashed white centerline: 15ft stripe / 25ft gap (= 40ft / 12.2m repeat!)
+  // 15 / 40 * 512 = 192px single dash per tile, 5px wide (~4 inches)
+  ctx.fillStyle = 'rgba(240,235,216,0.90)';
+  ctx.fillRect(253.5, 48, 5, 192);
 
   // Grit wear across painted stripes so they look genuinely sun-baked
-  for (let i = 0; i < 650; i++) {
-    ctx.fillStyle = `rgba(58,54,52,${0.25 + rand() * 0.5})`;
-    const x = rand() > 0.3 ? 248 + rand() * 16 : rand() > 0.5 ? 66 + rand() * 11 : 435 + rand() * 11;
-    ctx.fillRect(x, rand() * 512, 2 + rand() * 3, 2 + rand() * 3);
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = `rgba(58,54,52,${0.25 + rand() * 0.45})`;
+    const x = rand() > 0.35 ? 252 + rand() * 8 : rand() > 0.5 ? 75 + rand() * 7 : 430 + rand() * 7;
+    ctx.fillRect(x, rand() * 512, 1.5 + rand() * 2, 1.5 + rand() * 2);
   }
 
   const tex = finishTex(c, 1, 1, true, THREE.ClampToEdgeWrapping, THREE.RepeatWrapping);
