@@ -87,13 +87,14 @@
     </div>
   </div>
 
-  <!-- Bottom Authentic 1957 Chrome & Bakelite Roadster Dashboard -->
+  <!-- Bottom Authentic 1957 Roadster Engine-Turned Aluminum, Leather & Chrome Dashboard -->
   <div id="dash-hud" class="hud hidden">
-    <!-- Left: Riveted Chrome Tire & Spare Plaque -->
+    <!-- Left: Riveted Engine-Turned Aluminum Whitewalls & Spare Gauge Plaque -->
     <div class="dash-panel tires-panel">
+      <div class="dash-rivets"><span></span><span></span></div>
       <div class="plaque-header">
-        <span class="panel-label">WHITEWALLS &amp; SPARE</span>
-        <span id="flat-lamp" class="dash-lamp">FLAT</span>
+        <span class="panel-label">TIRE PRESSURE • SPARE</span>
+        <span id="flat-lamp" class="jewel-lamp" title="Flat Tire Warning">FLAT</span>
       </div>
       <div class="tire-grid">
         <div class="tire-cell" id="tire-fl"><span>FL</span><div class="tbar"><div class="tfill"></div></div></div>
@@ -107,84 +108,145 @@
       </div>
     </div>
 
-    <!-- Center: Authentic 1957 Chrome-Bezel Analog Speedometer & Voltmeter Pod -->
+    <!-- Center: Authentic 1957 Corvette/Thunderbird Triple-Pod Chrome Analog Cluster (Tach • 120 MPH Speedo • Voltmeter) -->
     <div class="dash-panel gauges-panel">
-      <div class="dial-pod speedo-pod">
-        <svg class="analog-dial" viewBox="0 0 140 140" aria-label="1957 Analog Speedometer">
+      <div class="leather-brow"></div>
+      <!-- Left Pod: 6000 RPM Tachometer -->
+      <div class="dial-pod tach-pod">
+        <svg class="analog-dial small" viewBox="0 0 100 100" aria-label="1957 Analog Tachometer">
           <defs>
-            <radialGradient id="dialFace" cx="50%" cy="45%" r="55%">
-              <stop offset="0%" stop-color="#192927" />
-              <stop offset="80%" stop-color="#0b1312" />
-              <stop offset="100%" stop-color="#050808" />
+            <radialGradient id="dialFace" cx="50%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#1e2b29" />
+              <stop offset="72%" stop-color="#0b1111" />
+              <stop offset="100%" stop-color="#040606" />
             </radialGradient>
+            <linearGradient id="chromeRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="28%" stop-color="#9aa6b0" />
+              <stop offset="55%" stop-color="#f2f7fa" />
+              <stop offset="82%" stop-color="#5d6870" />
+              <stop offset="100%" stop-color="#dfe7ed" />
+            </linearGradient>
+            <linearGradient id="glassGlare" x1="0%" y1="0%" x2="65%" y2="85%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
+              <stop offset="48%" stop-color="#ffffff" stop-opacity="0.04" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0" />
+            </linearGradient>
           </defs>
-          <circle cx="70" cy="70" r="65" fill="url(#dialFace)" stroke="#cfd8df" stroke-width="5" />
-          <circle cx="70" cy="70" r="59" fill="none" stroke="#46e0c2" stroke-opacity="0.35" stroke-width="1.2" />
-          <!-- Tick marks 0..120 MPH -->
-          <g stroke="#e8dfc8" stroke-width="2" stroke-linecap="round">
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(-125 70 70)" />
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(-83.3 70 70)" />
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(-41.6 70 70)" />
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(0 70 70)" />
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(41.6 70 70)" />
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(83.3 70 70)" />
-            <line x1="70" y1="15" x2="70" y2="23" transform="rotate(125 70 70)" />
+          <circle cx="50" cy="50" r="46" fill="url(#dialFace)" stroke="url(#chromeRing)" stroke-width="5.5" />
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#c8d6d2" stroke-opacity="0.3" stroke-width="1" />
+          <g stroke="#efe5ce" stroke-width="1.6" stroke-linecap="round">
+            <line x1="50" y1="12" x2="50" y2="18" transform="rotate(-125 50 50)" />
+            <line x1="50" y1="12" x2="50" y2="18" transform="rotate(-83.3 50 50)" />
+            <line x1="50" y1="12" x2="50" y2="18" transform="rotate(-41.6 50 50)" />
+            <line x1="50" y1="12" x2="50" y2="18" transform="rotate(0 50 50)" />
+            <line x1="50" y1="12" x2="50" y2="18" transform="rotate(41.6 50 50)" />
+            <line x1="50" y1="12" x2="50" y2="18" transform="rotate(83.3 50 50)" />
+            <line x1="50" y1="12" x2="50" y2="18" stroke="#ff4b36" transform="rotate(125 50 50)" />
           </g>
-          <g fill="#f2e6cb" font-family="Georgia, serif" font-size="10" font-weight="700" text-anchor="middle">
-            <text x="33" y="99">0</text>
-            <text x="27" y="64">20</text>
-            <text x="44" y="36">40</text>
-            <text x="70" y="33">60</text>
-            <text x="96" y="36">80</text>
-            <text x="112" y="64">100</text>
-            <text x="104" y="99">120</text>
+          <g fill="#f5ead2" font-family="Georgia, serif" font-size="8" font-weight="700" text-anchor="middle">
+            <text x="26" y="72">0</text><text x="21" y="47">1</text><text x="33" y="27">2</text>
+            <text x="50" y="24">3</text><text x="67" y="27">4</text><text x="79" y="47">5</text>
+            <text x="74" y="72" fill="#ff6652">6</text>
           </g>
-          <text x="70" y="54" fill="#6ef0d7" font-family="monospace" font-size="8" letter-spacing="1.5" text-anchor="middle">MPH</text>
-          <!-- Mechanical drum readout -->
-          <rect x="48" y="95" width="44" height="16" rx="2" fill="#050707" stroke="#7d8a92" stroke-width="1" />
-          <text id="speed-val" x="62" y="106" fill="#fff2dc" font-family="monospace" font-size="10" font-weight="700" text-anchor="middle">0</text>
-          <text id="gear-val" x="82" y="106" fill="#f4c06d" font-family="monospace" font-size="10" font-weight="700" text-anchor="middle">N</text>
-          <!-- Sweeping 1957 Red Speedometer Needle -->
-          <g id="speedo-needle-svg" transform="rotate(-125 70 70)">
-            <polygon points="68,75 72,75 70.6,22 69.4,22" fill="#ff4526" />
+          <text x="50" y="38" fill="#82e8d4" font-family="monospace" font-size="6.5" letter-spacing="0.8" text-anchor="middle">RPM×1000</text>
+          <g id="tach-needle-svg" transform="rotate(-100 50 50)">
+            <polygon points="48.5,55 51.5,55 50.4,17 49.6,17" fill="#ff4824" />
           </g>
-          <circle cx="70" cy="70" r="7" fill="#d8e1e8" stroke="#4a555e" stroke-width="1.5" />
+          <circle cx="50" cy="50" r="6" fill="url(#chromeRing)" stroke="#2c3338" stroke-width="1" />
+          <path d="M 12 44 A 40 40 0 0 1 84 28 Q 50 52 12 44 Z" fill="url(#glassGlare)" />
         </svg>
       </div>
 
+      <!-- Center Hero Pod: 1957 Chrome 0-120 MPH Speedometer with Drum Odometer -->
+      <div class="dial-pod speedo-pod">
+        <svg class="analog-dial" viewBox="0 0 140 140" aria-label="1957 Analog Speedometer">
+          <circle cx="70" cy="70" r="65" fill="url(#dialFace)" stroke="url(#chromeRing)" stroke-width="6.5" />
+          <circle cx="70" cy="70" r="58" fill="none" stroke="#6ef0d7" stroke-opacity="0.32" stroke-width="1.2" />
+          <!-- Major & minor radial graduations -->
+          <g stroke="#efe4cb" stroke-width="2" stroke-linecap="round">
+            <line x1="70" y1="14" x2="70" y2="23" transform="rotate(-125 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="20" stroke-width="1.2" transform="rotate(-104.1 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="23" transform="rotate(-83.3 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="20" stroke-width="1.2" transform="rotate(-62.5 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="23" transform="rotate(-41.6 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="20" stroke-width="1.2" transform="rotate(-20.8 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="23" transform="rotate(0 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="20" stroke-width="1.2" transform="rotate(20.8 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="23" transform="rotate(41.6 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="20" stroke-width="1.2" transform="rotate(62.5 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="23" transform="rotate(83.3 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="20" stroke-width="1.2" transform="rotate(104.1 70 70)" />
+            <line x1="70" y1="14" x2="70" y2="23" stroke="#ff5538" transform="rotate(125 70 70)" />
+          </g>
+          <g fill="#f7ecd4" font-family="Georgia, serif" font-size="10.5" font-weight="700" text-anchor="middle">
+            <text x="34" y="99">0</text>
+            <text x="27" y="64">20</text>
+            <text x="44" y="37">40</text>
+            <text x="70" y="34">60</text>
+            <text x="96" y="37">80</text>
+            <text x="112" y="64">100</text>
+            <text x="105" y="99" fill="#ff745c">120</text>
+          </g>
+          <text x="70" y="51" fill="#78ebd6" font-family="Georgia, serif" font-style="italic" font-size="8.5" letter-spacing="1.2" text-anchor="middle">ROADSTER</text>
+          <text x="70" y="60" fill="#d9c6a3" font-family="monospace" font-size="7" letter-spacing="1.4" text-anchor="middle">M.P.H.</text>
+          <!-- Mechanical rolling drum readout -->
+          <rect x="44" y="94" width="52" height="17" rx="2" fill="#060808" stroke="#9aa6b0" stroke-width="1.2" />
+          <line x1="76" y1="94" x2="76" y2="111" stroke="#535d64" stroke-width="1" />
+          <text id="speed-val" x="60" y="106" fill="#fff3dd" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle">000</text>
+          <text id="gear-val" x="86" y="106" fill="#f7c86a" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle">N</text>
+          <!-- Sweeping 1957 Red Speedometer Needle -->
+          <g id="speedo-needle-svg" transform="rotate(-125 70 70)">
+            <polygon points="67.5,77 72.5,77 70.7,21 69.3,21" fill="#ff4220" />
+          </g>
+          <circle cx="70" cy="70" r="8.5" fill="url(#chromeRing)" stroke="#30383e" stroke-width="1.5" />
+          <path d="M 14 60 A 58 58 0 0 1 122 40 Q 70 74 14 60 Z" fill="url(#glassGlare)" />
+        </svg>
+      </div>
+
+      <!-- Right Pod: Analog Voltmeter + Red Jewel GEN Lamp -->
       <div class="dial-pod volt-pod">
         <svg class="analog-dial small" viewBox="0 0 100 100" aria-label="1957 Analog Voltmeter">
-          <circle cx="50" cy="50" r="46" fill="url(#dialFace)" stroke="#cfd8df" stroke-width="4" />
+          <circle cx="50" cy="50" r="46" fill="url(#dialFace)" stroke="url(#chromeRing)" stroke-width="5.5" />
           <path d="M 22 68 A 34 34 0 0 1 78 68" fill="none" stroke="#6ef0d7" stroke-opacity="0.35" stroke-width="2" />
-          <text x="23" y="65" fill="#ff6b57" font-family="monospace" font-size="8" font-weight="700">0</text>
-          <text x="50" y="25" fill="#f2e6cb" font-family="monospace" font-size="8" text-anchor="middle">8</text>
-          <text x="74" y="65" fill="#6ef0d7" font-family="monospace" font-size="8" text-anchor="end">16V</text>
-          <text x="50" y="37" fill="#c9a886" font-family="monospace" font-size="7" text-anchor="middle">BATT</text>
+          <text x="22" y="66" fill="#ff6b57" font-family="Georgia, serif" font-size="8.5" font-weight="700">0</text>
+          <text x="50" y="24" fill="#f2e6cb" font-family="Georgia, serif" font-size="8.5" text-anchor="middle">8</text>
+          <text x="76" y="66" fill="#6ef0d7" font-family="Georgia, serif" font-size="8.5" text-anchor="end">16</text>
+          <text x="50" y="36" fill="#d4b98c" font-family="monospace" font-size="6.8" letter-spacing="1" text-anchor="middle">VOLTS</text>
           <g id="volt-needle-svg" transform="rotate(34 50 50)">
-            <polygon points="48.8,54 51.2,54 50.4,19 49.6,19" fill="#f4c06d" />
+            <polygon points="48.8,55 51.2,55 50.4,19 49.6,19" fill="#f4c06d" />
           </g>
-          <circle cx="50" cy="50" r="5" fill="#d8e1e8" />
+          <circle cx="50" cy="50" r="5.5" fill="url(#chromeRing)" stroke="#2c3338" stroke-width="1" />
           <text id="volt-val" x="50" y="80" fill="#6ef0d7" font-family="monospace" font-size="9" font-weight="700" text-anchor="middle">12.6V</text>
+          <path d="M 12 44 A 40 40 0 0 1 84 28 Q 50 52 12 44 Z" fill="url(#glassGlare)" />
         </svg>
-        <div class="gauge-unit" id="elec-status">GEN OK</div>
+        <div class="volt-footer">
+          <span id="gen-lamp" class="jewel-lamp mini">GEN</span>
+          <span class="gauge-unit" id="elec-status">GEN OK</span>
+        </div>
       </div>
     </div>
 
-    <!-- Right: Authentic 1957 Delco Push-Button Chrome AM Tube Radio -->
+    <!-- Right: Authentic 1957 Delco "Wonderbar" Chrome AM Tube Radio with Fluted Knobs & Speaker Louvers -->
     <div class="dash-panel radio-panel">
+      <div class="radio-speaker-grille"></div>
       <div class="radio-top">
-        <span class="panel-label">DELCO AM • TUBE</span>
+        <span class="panel-label">DELCO • WONDERBAR AM</span>
         <div class="radio-right-ctl">
-          <span id="radio-magic-eye" class="magic-eye" title="Tuning Eye"></span>
-          <button id="btn-radio-power" class="radio-pwr on">PWR</button>
+          <span id="radio-magic-eye" class="magic-eye" title="Vacuum-Tube Tuning Eye"></span>
+          <button id="btn-radio-power" class="radio-pwr on" title="Power Knob">PWR</button>
         </div>
       </div>
-      <div class="radio-dial">
-        <div class="dial-scale">
-          <span>55</span><span>60</span><span>77</span><span>100</span><span>116</span><span>124</span>
+      <div class="radio-face-row">
+        <div class="chrome-knob" title="Volume"><span></span></div>
+        <div class="radio-dial">
+          <div class="dial-scale">
+            <span>55</span><span>60</span><span>77</span><span>100</span><span>116</span><span>124</span>
+          </div>
+          <div class="dial-needle-track"><div id="radio-needle-bar"></div></div>
+          <input id="radio-slider" type="range" min="540" max="1350" step="5" value="600" />
         </div>
-        <div class="dial-needle-track"><div id="radio-needle-bar"></div></div>
-        <input id="radio-slider" type="range" min="540" max="1350" step="5" value="600" />
+        <div class="chrome-knob" title="Tune"><span></span></div>
       </div>
       <div class="radio-presets">
         <button class="preset-btn active" data-freq="600">600</button>

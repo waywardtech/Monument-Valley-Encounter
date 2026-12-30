@@ -487,7 +487,7 @@ html, body {
   background: #46e0c2;
 }
 
-/* Bottom Authentic 1957 Chrome & Bakelite Roadster Dashboard */
+/* Bottom Authentic 1957 Roadster Engine-Turned Aluminum, Leather & Chrome Dashboard */
 #dash-hud {
   position: fixed;
   bottom: 10px;
@@ -495,7 +495,7 @@ html, body {
   right: 12px;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(175px, 232px) auto minmax(205px, 272px);
+  grid-template-columns: minmax(185px, 238px) auto minmax(235px, 296px);
   align-items: end;
   justify-content: space-between;
   gap: 10px;
@@ -503,19 +503,44 @@ html, body {
 }
 
 .dash-panel {
+  position: relative;
   pointer-events: auto;
-  background: linear-gradient(180deg, #272b2d 0%, #16181a 55%, #0e1011 100%);
-  border: 2px solid #9ba6ae;
-  border-top: 3px solid #e4ecf2;
-  border-bottom: 2px solid #59636b;
-  border-radius: 10px;
+  /* 1957 Engine-turned spun brushed aluminum + deep chrome bezel */
+  background:
+    repeating-radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.06) 0 3px, transparent 3px 8px),
+    linear-gradient(180deg, #3a4247 0%, #1e2326 48%, #101315 100%);
+  border: 2.5px solid #aeb9c2;
+  border-top: 3.5px solid #eef5fa;
+  border-bottom: 2.5px solid #525d65;
+  border-radius: 12px;
   padding: 9px 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.65);
 }
 
 .dash-panel.emp-dead {
-  opacity: 0.55;
-  filter: grayscale(0.85) brightness(0.75);
+  opacity: 0.56;
+  filter: grayscale(0.85) brightness(0.74);
+}
+
+.dash-rivets {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  right: 7px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.dash-rivets span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #6f7c85);
+  box-shadow: 0 1px 1px #000;
 }
 
 .plaque-header {
@@ -523,32 +548,40 @@ html, body {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
+  padding-top: 2px;
 }
 
-.dash-lamp {
-  font-size: 9px;
+.jewel-lamp {
+  font-family: monospace;
+  font-size: 8.5px;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   padding: 1px 6px;
   border-radius: 99px;
-  background: #2b1816;
-  color: #6b4b48;
-  border: 1px solid #4a302d;
+  background: radial-gradient(circle at 35% 35%, #4a2320, #1f0d0c);
+  color: #7c5652;
+  border: 1.5px solid #8a959e;
+  box-shadow: inset 0 1px 3px #000;
 }
 
-.dash-lamp.lit {
-  background: #ff2e1f;
+.jewel-lamp.mini {
+  font-size: 7.5px;
+  padding: 0 4px;
+}
+
+.jewel-lamp.lit {
+  background: radial-gradient(circle at 35% 35%, #ff9b8a, #e61c0e 65%, #7a0900);
   color: #fff;
-  border-color: #ff9c8a;
-  box-shadow: 0 0 10px #ff3b2f;
+  border-color: #ffd0c4;
+  box-shadow: 0 0 12px #ff3322, inset 0 1px 2px #fff;
 }
 
 .panel-label {
   font-family: Georgia, serif;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 1.5px;
-  color: #dce4ea;
+  letter-spacing: 1.4px;
+  color: #e6eef4;
   text-shadow: 0 1px 2px #000;
 }
 
@@ -564,16 +597,16 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-family: monospace;
-  color: #e6dcc8;
+  color: #eee2ca;
 }
 
 .tire-cell .tbar {
   flex: 1;
   height: 7px;
-  background: #090b0c;
-  border: 1px solid #535d64;
+  background: #080a0b;
+  border: 1px solid #636f78;
   border-radius: 3px;
   overflow: hidden;
 }
@@ -589,7 +622,7 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10.5px;
+  font-size: 10px;
   font-family: monospace;
   color: #f4c06d;
 }
@@ -605,15 +638,29 @@ html, body {
   cursor: pointer;
 }
 
-/* Center Chrome Analog Speedometer & Voltmeter Pod */
+/* Center 1957 Corvette/Thunderbird Triple-Pod Chrome Analog Cluster */
 .gauges-panel {
   justify-self: center;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 14px;
-  border-radius: 99px;
-  background: linear-gradient(180deg, #32393e 0%, #171b1d 55%, #0c0e0f 100%);
+  gap: 8px;
+  padding: 10px 16px 7px;
+  border-radius: 72px 72px 18px 18px;
+  /* Turquoise 1957 painted metal cowl + engine-turned center */
+  background:
+    repeating-radial-gradient(circle at 0 0, rgba(255, 255, 255, 0.05) 0 3px, transparent 3px 8px),
+    linear-gradient(180deg, #215754 0%, #153533 36%, #13181a 100%);
+  border-top: 5px solid #6e3b1e; /* Stitched saddle-tan leather dash pad! */
+}
+
+.leather-brow {
+  position: absolute;
+  top: -2px;
+  left: 26px;
+  right: 26px;
+  height: 2px;
+  border-top: 1px dashed rgba(244, 210, 168, 0.55);
+  pointer-events: none;
 }
 
 .dial-pod {
@@ -623,25 +670,39 @@ html, body {
 }
 
 .analog-dial {
-  width: 112px;
-  height: 112px;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.7));
+  width: 118px;
+  height: 118px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
 }
 
 .analog-dial.small {
-  width: 78px;
-  height: 78px;
+  width: 82px;
+  height: 82px;
+}
+
+.volt-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: -2px;
 }
 
 .gauge-unit {
   font-family: monospace;
-  font-size: 9px;
-  letter-spacing: 1.3px;
+  font-size: 8.5px;
+  letter-spacing: 1px;
   color: #6ef0d7;
-  margin-top: -2px;
 }
 
-/* Authentic 1957 Delco Push-Button Chrome AM Radio */
+/* Authentic 1957 Delco Wonderbar Chrome AM Radio */
+.radio-speaker-grille {
+  height: 6px;
+  margin: -3px 6px 5px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #0b0d0e 0 3px, #9aa6b0 3px 5px);
+  opacity: 0.75;
+}
+
 .radio-top {
   display: flex;
   justify-content: space-between;
@@ -660,7 +721,7 @@ html, body {
   height: 11px;
   border-radius: 50%;
   background: #143624;
-  border: 1.5px solid #8c98a1;
+  border: 1.5px solid #cfd8df;
   box-shadow: inset 0 0 4px #000;
   transition: background 0.15s, box-shadow 0.15s;
 }
@@ -671,12 +732,12 @@ html, body {
 }
 
 .radio-pwr {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 800;
   padding: 2px 7px;
   border-radius: 99px;
-  border: 1.5px solid #a6b2ba;
-  background: linear-gradient(180deg, #3e454a, #1d2124);
+  border: 1.5px solid #c5cfd6;
+  background: linear-gradient(180deg, #4b5359, #1d2124);
   color: #9ba5ac;
   cursor: pointer;
 }
@@ -686,31 +747,58 @@ html, body {
   box-shadow: 0 0 6px rgba(244, 192, 109, 0.45);
 }
 
+.radio-face-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+}
+
+.chrome-knob {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #eef4f8, #707c85, #ffffff, #5b666e, #eef4f8);
+  border: 1.5px solid #2b3136;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), inset 0 1px 1px #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chrome-knob span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #88949e);
+}
+
 .radio-dial {
   position: relative;
-  background: linear-gradient(180deg, #2a1b0d 0%, #190f07 55%, #2b1a0c 100%);
-  border: 2px solid #b8c3cb;
+  flex: 1;
+  background: linear-gradient(180deg, #2d1c0d 0%, #170d05 55%, #2e1b0b 100%);
+  border: 2px solid #c7d1d8;
   border-radius: 4px;
-  padding: 4px 7px 2px;
-  margin-bottom: 5px;
-  box-shadow: inset 0 0 12px rgba(255, 168, 66, 0.28);
+  padding: 4px 6px 2px;
+  box-shadow: inset 0 0 14px rgba(255, 174, 72, 0.34);
 }
 
 .dial-scale {
   display: flex;
   justify-content: space-between;
-  font-size: 8.5px;
+  font-size: 8px;
   font-family: 'Courier New', monospace;
   font-weight: 700;
   color: #ffd88c;
-  text-shadow: 0 0 5px rgba(255, 178, 72, 0.65);
+  text-shadow: 0 0 5px rgba(255, 178, 72, 0.7);
 }
 
 .dial-needle-track {
   position: relative;
   height: 4px;
   margin: 2px 0;
-  background: rgba(255, 198, 112, 0.2);
+  background: rgba(255, 198, 112, 0.22);
 }
 
 #radio-needle-bar {
@@ -727,7 +815,7 @@ html, body {
 
 #radio-slider {
   width: 100%;
-  height: 12px;
+  height: 11px;
   accent-color: #d8e2e8;
   cursor: pointer;
 }
@@ -740,28 +828,28 @@ html, body {
 }
 
 .preset-btn {
-  background: linear-gradient(180deg, #eef4f8 0%, #b5c0c8 52%, #8c98a1 100%);
+  background: linear-gradient(180deg, #f2f7fa 0%, #b5c0c8 50%, #808c96 100%);
   color: #161b1e;
-  border: 1px solid #4d565d;
+  border: 1px solid #454e55;
   border-radius: 3px;
   padding: 2px 0;
   font-family: monospace;
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 2px 0 #3d454b;
+  box-shadow: 0 2px 0 #363d42, inset 0 1px 0 #fff;
 }
 
 .preset-btn.active {
-  background: linear-gradient(180deg, #f8d486 0%, #d4963b 100%);
+  background: linear-gradient(180deg, #fae09a 0%, #d49434 100%);
   transform: translateY(1px);
-  box-shadow: 0 1px 0 #3d454b;
+  box-shadow: 0 1px 0 #363d42;
 }
 
 .radio-info {
   display: flex;
   justify-content: space-between;
-  font-size: 10.5px;
+  font-size: 10px;
   margin-bottom: 4px;
 }
 
@@ -776,7 +864,7 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 165px;
+  max-width: 170px;
 }
 
 .radio-signal {
@@ -801,21 +889,27 @@ html, body {
   background: #6ef0d7;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 980px) {
   #alert-banner {
     top: 108px;
   }
+  .tach-pod {
+    display: none;
+  }
   .analog-dial {
-    width: 86px;
-    height: 86px;
+    width: 88px;
+    height: 88px;
   }
   .analog-dial.small {
-    width: 62px;
-    height: 62px;
+    width: 64px;
+    height: 64px;
+  }
+  .chrome-knob {
+    display: none;
   }
   .gauges-panel {
     gap: 6px;
-    padding: 5px 10px;
+    padding: 7px 10px 5px;
   }
   .dash-panel {
     padding: 7px 9px;

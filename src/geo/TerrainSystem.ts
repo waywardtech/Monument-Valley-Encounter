@@ -74,7 +74,7 @@ export class TerrainSystem {
     uTime: { value: 0.0 },
   };
 
-  public async load(onProgress?: (msg: string, pct: number) => void): Promise<void> {
+  public async load(onProgress?: (msg: string, pct: number) => void, ultraMode = false): Promise<void> {
     onProgress?.('Loading Monument Valley metadata & road network...', 15);
     const [metaRes, roadsRes, hmRes] = await Promise.all([
       fetch('./geo/meta.json'),
@@ -128,7 +128,7 @@ export class TerrainSystem {
     ]);
 
     satTex.colorSpace = THREE.SRGBColorSpace;
-    satTex.anisotropy = 8;
+    satTex.anisotropy = ultraMode ? 16 : 8;
     satTex.wrapS = THREE.ClampToEdgeWrapping;
     satTex.wrapT = THREE.ClampToEdgeWrapping;
     this.uniforms.uSatTex.value = satTex;
@@ -148,8 +148,8 @@ export class TerrainSystem {
     maskTex.wrapT = THREE.ClampToEdgeWrapping;
     this.uniforms.uMaskTex.value = maskTex;
 
-    onProgress?.('Building 24×24 km photoreal sandstone terrain mesh...', 70);
-    this.buildTerrainMesh();
+    onProgress?.(ultraMode ? 'Building Ultra 1024×1024 photoreal terrain mesh...' : 'Building 24×24 km photoreal sandstone terrain mesh...', 70);
+    this.buildTerrainMesh(ultraMode);
 
     onProgress?.('Scattering desert boulders & sagebrush...', 85);
     this.buildDesertProps();
@@ -287,9 +287,9 @@ export class TerrainSystem {
     return crossings;
   }
 
-  private buildTerrainMesh(): void {
-    // 768x768 high-detail vertex grid across 24km (~31m vertex spacing, 1 draw call!)
-    const segs = 768;
+  private buildTerrainMesh(ultraMode = false): void {
+    // 768x768 standard (~1.18M tris) or 1024x1024 Ultra (~2.1M tris, 23m vertex spacing across 24km!)
+    const segs = ultraMode ? 1024 : 768;
     const geom = new THREE.PlaneGeometry(this.meta.worldSizeM, this.meta.worldSizeM, segs, segs);
     geom.rotateX(-Math.PI / 2);
 
@@ -425,17 +425,17 @@ export class TerrainSystem {
             vec2 sunStepUv = vec2(uSunDir.x, -uSunDir.z) / uWorldSize;
             float baseH = vWorldPos.y;
             float maxOcc = 0.0;
-            for (int s = 1; s <= 12; s++) {
-              float distM = float(s) * float(s) * 26.0;
+            for (int s = 1; s <= 20; s++) {
+              float distM = float(s) * float(s) * 14.0;
               vec2 sampleUv = vUv + sunStepUv * distM;
               if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) break;
               float sampleH = texture2D(uHeightTex, sampleUv).r * uMaxRelief;
-              float rayH = baseH + uSunDir.y * distM + 6.0;
+              float rayH = baseH + uSunDir.y * distM + 4.5;
               if (sampleH > rayH) {
-                maxOcc = max(maxOcc, clamp((sampleH - rayH) / 42.0, 0.0, 1.0));
+                maxOcc = max(maxOcc, clamp((sampleH - rayH) / 36.0, 0.0, 1.0));
               }
             }
-            mesaShadow = 1.0 - maxOcc * 0.72;
+            mesaShadow = 1.0 - maxOcc * 0.74;
           }
 
           // Direct sun lighting + subtle desert quartz/asphalt specular glint

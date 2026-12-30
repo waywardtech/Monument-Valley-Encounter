@@ -52,12 +52,13 @@ class MonumentValleyApp {
   private $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   public async init(): Promise<void> {
+    const ultraMode = new URLSearchParams(window.location.search).has('ultra');
     const container = this.$('canvas-container');
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: ultraMode });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // Crisp & fast on RX 580
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ultraMode ? 2.0 : 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -72,7 +73,7 @@ class MonumentValleyApp {
     await this.terrain.load((msg, pct) => {
       this.$('loading-status').textContent = msg;
       this.$('loading-fill').style.width = `${pct}%`;
-    });
+    }, ultraMode);
     this.scene.add(this.terrain.mesh);
     this.scene.add(this.terrain.propsGroup);
 
@@ -165,9 +166,11 @@ class MonumentValleyApp {
   private setupHeatHazePost(): void {
     const w = Math.floor(window.innerWidth * this.renderer.getPixelRatio());
     const h = Math.floor(window.innerHeight * this.renderer.getPixelRatio());
+    // WebGL2 4x MSAA render target for razor-sharp anti-aliased chrome, mesas, and horizon!
     this.renderTarget = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
+      samples: 4,
     });
     this.postScene = new THREE.Scene();
     this.postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -428,18 +431,22 @@ class MonumentValleyApp {
       slider.value = this.atmosphere.timeOfDay.toFixed(2);
     }
 
-    // Authentic 1957 Analog Chrome Speedometer & Voltmeter SVG Needles
+    // Authentic 1957 Analog Chrome Speedometer, Tachometer & Voltmeter SVG Needles
     const mph = this.roadster.getSpeedMph();
-    this.$('speed-val').textContent = String(Math.round(mph));
+    this.$('speed-val').textContent = String(Math.round(mph)).padStart(3, '0');
     this.$('gear-val').textContent = this.roadster.gearDisplay;
     const speedAngle = -125 + Math.min(1, mph / 120) * 250;
     document.getElementById('speedo-needle-svg')?.setAttribute('transform', `rotate(${speedAngle.toFixed(1)} 70 70)`);
+
+    const tachAngle = -125 + Math.min(1, this.roadster.rpm / 6000) * 250;
+    document.getElementById('tach-needle-svg')?.setAttribute('transform', `rotate(${tachAngle.toFixed(1)} 50 50)`);
 
     const voltAngle = -68 + Math.min(1, this.roadster.voltage / 16) * 136;
     document.getElementById('volt-needle-svg')?.setAttribute('transform', `rotate(${voltAngle.toFixed(1)} 50 50)`);
     this.$('volt-val').textContent = `${this.roadster.voltage.toFixed(1)}V`;
     this.$('elec-status').textContent = this.roadster.electricsAlive ? 'GEN OK' : 'EMP DEAD!';
     this.$('elec-status').style.color = this.roadster.electricsAlive ? '#6ef0d7' : '#ff5c5c';
+    document.getElementById('gen-lamp')?.classList.toggle('lit', !this.roadster.electricsAlive);
 
     // Dim dashboard when EMP hits
     document.querySelectorAll('.dash-panel').forEach((el) => {
