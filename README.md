@@ -14,8 +14,16 @@ Built with Three.js, TypeScript, Web Audio API, and a Python geospatial pipeline
 
 ## What's inside
 
-- **Real 24 × 24 km Monument Valley topography (`36.985°N, 110.095°W`):** Built from real USGS 3DEP DEM data (`1438.6 m`–`2057.7 m`, `619 m` vertical relief) and 4K satellite imagery, blended in a custom GLSL shader with procedural **De Chelly & Organ Rock Sandstone** horizontal strata, **real-time GPU heightmap mesa self-shadowing**, analytic micro-normal bump detail, and desert specular glint so steep mesa walls stay crisp up close.
-- **1957 Roadster, James Dean-alike driver & starlet passenger:** Clearcoat turquoise-and-cream convertible with 4-speed transmission physics, live **3D analog cockpit speedometer & tachometer needles**, animated chrome floor shifter, audible gear-shift clunks, body roll, dual-pipe exhaust smoke, **gamepad/steering-wheel support**, and three cameras (**Chase**, **Cockpit**, **Hood**). Both occupants exchange glances while cruising, turn their heads to admire passing mesas, and track the UFO overhead.
+- **Real 24 × 24 km Monument Valley topography (`36.985°N, 110.095°W`):** Built from real USGS 3DEP DEM data (`1438.6 m`–`2057.7 m`, `619 m` vertical relief) and 4K satellite imagery, blended in a custom GLSL shader with procedural **De Chelly & Organ Rock Sandstone** horizontal strata, **real-time GPU heightmap mesa self-shadowing**, Chaikin-smoothed 3D asphalt/dirt road ribbons with **1948 MUTCD white dashed markings**, linear HDR `HalfFloat` `4×` MSAA + ACES Filmic Kodachrome tone mapping, and an optional `?ultra=1` mode (`1024×1024` terrain, `16×` anisotropy, `2.0×` DPR).
+
+![4K Chase view on UT-47 / US-163 showing the 1957 roadster, Valley Rim Gas & Diner, left-side telegraph poles and wires, and chrome ribbed dashboard gauges](press/hero.png)
+
+- **1957 Roadster, James Dean-alike driver & starlet passenger:** Sculpted clearcoat turquoise-and-cream convertible with curved wheel-well arches, wide whitewalls that turn with steering, 4-wheel terrain grounding, 4-speed transmission physics, live **1957 engine-turned chrome triple-pod gauges** (`Tach` / `120 MPH Speedo` / `Voltmeter`), **Delco Wonderbar AM radio**, ribbed metallic push-button controls, crystal-clear panoramic wraparound windshield, animated chrome floor shifter, audible gear-shift clunks, body roll, dual-pipe exhaust smoke, **gamepad/steering-wheel support**, and three cameras (**Chase**, **Cockpit**, **Hood**). Both occupants exchange glances while cruising, turn their heads to admire passing mesas, and track the UFO overhead.
+
+![4K view cruising UT-47 / US-163 at 71 MPH toward Mitchell Butte with smooth Chaikin curves, thin 1948 MUTCD stripes, Burma-Shave rhyme signs on the right shoulder, and telegraph lines safely off the left](press/curve-drive.png)
+
+![4K cockpit view through the panoramic wraparound windshield looking down UT-47 / US-163 past Valley Rim Gas & Diner](press/cockpit.png)
+
 - **Off-road tire blowouts & animated single-spare repair:** Cruise US-163 smoothly or drift the 17-mile Valley Drive dirt loop, but push too far over off-road desert rock and you'll shred a whitewall tire. Pull over and press `F` to watch the driver climb out, lift the corner on a red hydraulic jack, spin a 4-way lug wrench, and mount your **one and only spare** — unless the UFO catches you mid-repair, lifting the driver, jack, wrench, and both tires awkwardly into the beam alongside the car.
 - **1950s *Mars Attacks* UFO & EMP abduction:** A lathe-turned chrome saucer with glowing emerald dome, spinning rim lights, volumetric tractor beam, and deep throbbing sub-bass energy sound. Entering the beam kills your electrics (`0.0V`), headlights, AM radio, and engine, lifting the roadster off the desert floor. Weave, drift, or break line-of-sight behind mesas to escape.
 
@@ -59,7 +67,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173/** in a WebGL2-capable browser, click **HIT THE ROAD →** on the 1957 Monument Valley postcard to unlock Web Audio, and drive.
+Open **http://localhost:5173/** (or **http://localhost:5173/?ultra=1** for Ultra Photoreal `1024×1024` terrain, `16×` anisotropy, and `2.0×` DPR) in a WebGL2-capable browser, click **HIT THE ROAD →** on the 1957 Monument Valley postcard to unlock Web Audio, and drive.
 
 To serve on your local LAN, Vite is pre-configured with `host: true` — open `http://<your-lan-ip>:5173/` from any device on the same network.
 
