@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export type WeatherMode = 'clear' | 'heatwave' | 'dust' | 'monsoon';
 
 export class AtmosphereSystem {
-  public timeOfDay = 16.75; // 4:45 PM Golden Hour in Monument Valley!
+  public timeOfDay = 16.5; // 4:30 PM Kodachrome Golden Hour in Monument Valley!
   public timeSpeed = 0.012; // ~2 hours per real minute (subtle daily cycle)
   public weather: WeatherMode = 'clear';
 
@@ -153,10 +153,16 @@ export class AtmosphereSystem {
     this.skyMesh.frustumCulled = false;
     scene.add(this.skyMesh);
 
-    // Offscreen mini sky dome for real-time PMREM chrome/paint reflections
+    // Offscreen mini sky+ground dome for authentic bright silver chrome reflections (neutral desert floor + azure sky!)
     this.envScene = new THREE.Scene();
     this.envSkyMesh = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), skyMat);
-    this.envScene.add(this.envSkyMesh);
+    const envDesert = new THREE.Mesh(
+      new THREE.CircleGeometry(49, 24),
+      new THREE.MeshBasicMaterial({ color: 0x7a6558, side: THREE.DoubleSide })
+    );
+    envDesert.rotation.x = -Math.PI / 2;
+    envDesert.position.y = -0.5;
+    this.envScene.add(this.envSkyMesh, envDesert);
     if (renderer) {
       this.pmremGen = new THREE.PMREMGenerator(renderer);
       this.pmremGen.compileEquirectangularShader();
@@ -237,11 +243,11 @@ export class AtmosphereSystem {
     const exGeo = new THREE.BufferGeometry();
     exGeo.setAttribute('position', new THREE.BufferAttribute(this.exhaustPos, 3));
     const exMat = new THREE.PointsMaterial({
-      color: 0xd0d4dc,
+      color: 0xd8dce4,
       map: softSprite,
-      size: 1.35,
+      size: 0.92,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.21,
       depthWrite: false,
     });
     this.exhaustSystem = new THREE.Points(exGeo, exMat);
@@ -300,16 +306,16 @@ export class AtmosphereSystem {
     const dayFactor = THREE.MathUtils.smoothstep(this.sunDir.y, -0.1, 0.22);
     const goldenFactor = Math.exp(-Math.pow((this.sunDir.y - 0.08) / 0.16, 2));
 
-    // Sky & Sun palette
-    const nightZenith = new THREE.Color(0x040712);
-    const dayZenith = new THREE.Color(0x1f5299);
-    const nightHorizon = new THREE.Color(0x0d1220);
-    const dayHorizon = new THREE.Color(0xc8a484);
-    const goldenHorizon = new THREE.Color(0xe67c3e);
+    // Sky & Sun palette (linear HDR values tuned for ACES Filmic -> vivid 1957 Kodachrome Arizona sky!)
+    const nightZenith = new THREE.Color(0x01030b);
+    const dayZenith = new THREE.Color(0x0f499c);
+    const nightHorizon = new THREE.Color(0x060a16);
+    const dayHorizon = new THREE.Color(0xc99c72);
+    const goldenHorizon = new THREE.Color(0xf57e36);
 
     this.skyZenith.copy(nightZenith).lerp(dayZenith, dayFactor);
-    this.skyHorizon.copy(nightHorizon).lerp(dayHorizon, dayFactor).lerp(goldenHorizon, goldenFactor * 0.78);
-    this.sunColor.setHex(0xfffae8).lerp(new THREE.Color(0xff8438), goldenFactor * 0.82);
+    this.skyHorizon.copy(nightHorizon).lerp(dayHorizon, dayFactor).lerp(goldenHorizon, goldenFactor * 0.62);
+    this.sunColor.setHex(0xfff6e0).lerp(new THREE.Color(0xff9642), goldenFactor * 0.72);
 
     // Weather adjustments
     let cloudCover = 0.18;
@@ -344,15 +350,15 @@ export class AtmosphereSystem {
     this.heatHazeStrength =
       this.weather === 'heatwave' ? 0.55 + middayHeat * 0.45 : this.weather === 'clear' ? middayHeat * 0.45 : middayHeat * 0.12;
 
-    // Update Lights
+    // Update Lights (crisp sunny Colorado Plateau contrast)
     this.sunLight.position.copy(focusPos).addScaledVector(this.sunDir, 140);
     this.sunLight.target.position.copy(focusPos);
     this.sunLight.color.copy(this.sunColor);
-    this.sunLight.intensity = 0.15 + dayFactor * 2.4;
+    this.sunLight.intensity = 0.18 + dayFactor * 3.1;
 
-    this.ambientLight.color.copy(this.skyZenith).lerp(new THREE.Color(0xffffff), 0.25);
-    this.ambientLight.groundColor.setHex(0x6b321b).multiplyScalar(0.25 + dayFactor * 0.85);
-    this.ambientLight.intensity = 0.35 + dayFactor * 0.65;
+    this.ambientLight.color.copy(this.skyZenith).lerp(new THREE.Color(0xdbeeff), 0.35);
+    this.ambientLight.groundColor.setHex(0x8c3c1e).multiplyScalar(0.28 + dayFactor * 0.95);
+    this.ambientLight.intensity = 0.42 + dayFactor * 0.85;
 
     // Update Sky Dome & Stars
     this.skyMesh.position.copy(focusPos);

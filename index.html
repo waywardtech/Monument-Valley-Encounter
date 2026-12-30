@@ -40,19 +40,20 @@
     </div>
   </div>
 
-  <!-- Top Compass & Landmark Bar -->
+  <!-- Top 1957 Hull Dash-Compass & Chrome Toggle Strip -->
   <div id="top-hud" class="hud hidden">
     <div class="compass-bar">
+      <span class="hull-dot"></span>
       <span id="compass-heading">N 000°</span>
-      <span class="sep">|</span>
+      <span class="sep">•</span>
       <span id="nearest-landmark">Approaching Monument Valley</span>
-      <span class="sep">|</span>
-      <span id="surface-badge" class="surface paved">US-163 PAVED</span>
+      <span class="sep">•</span>
+      <span id="surface-badge" class="surface paved">UT-47 / US-163</span>
     </div>
     <div class="env-controls">
       <label title="Time of Day">
-        <span id="time-display">16:45</span>
-        <input id="time-slider" type="range" min="0" max="24" step="0.05" value="16.75" />
+        <span id="time-display">16:30</span>
+        <input id="time-slider" type="range" min="0" max="24" step="0.05" value="16.5" />
       </label>
       <select id="weather-select" title="Weather Condition">
         <option value="clear">Clear Desert</option>
@@ -63,7 +64,7 @@
       <button id="btn-cam" title="Switch Camera (C)">Cam: Chase</button>
       <button id="btn-map" title="1957 Road Map (M)">Map (M)</button>
       <button id="btn-ufo" title="Trigger UFO Encounter (U)">UFO Alert</button>
-      <button id="btn-help" title="Controls (?)">?</button>
+      <button id="btn-help" title="Owner's Manual (?)">?</button>
     </div>
   </div>
 
@@ -284,23 +285,25 @@
     </div>
   </div>
 
-  <!-- Help Modal -->
+  <!-- Help Modal (1957 Glovebox Owner's Manual Card) -->
   <div id="help-modal" class="hidden">
     <div class="help-card">
-      <h3>CONTROLS — 1957 ROADSTER</h3>
+      <div class="manual-kicker">1957 OWNER'S HANDBOOK • GLOVEBOX CARD</div>
+      <h3>1957 CONVERTIBLE ROADSTER</h3>
       <ul>
-        <li><b>W / S</b> or <b>↑ / ↓</b> — Throttle / Brake &amp; Reverse</li>
-        <li><b>A / D</b> or <b>← / →</b> — Steer</li>
+        <li><b>W / S</b> or <b>↑ / ↓</b> — Throttle / Hydraulic Brake &amp; Reverse</li>
+        <li><b>A / D</b> or <b>← / →</b> — Steer (or Gamepad Left Stick)</li>
         <li><b>Space</b> — Handbrake Drift</li>
         <li><b>C</b> — Cycle Camera (Chase / Cockpit / Hood)</li>
-        <li><b>L</b> — Toggle Headlights</li>
-        <li><b>F</b> — Change Blown Tire (Uses 1 Spare)</li>
-        <li><b>R / T</b> — Tune AM Radio Down / Up</li>
-        <li><b>U</b> — Summon Mars Attacks UFO Encounter</li>
-        <li><b>H</b> — Reset Roadster onto US-163</li>
+        <li><b>M</b> — Unfold 1957 AAA Road &amp; Topo Map</li>
+        <li><b>L</b> — Sealed-Beam Headlights</li>
+        <li><b>F</b> — Jack Up &amp; Swap Blown Tire (1 Trunk Spare)</li>
+        <li><b>R / T</b> — Tune Delco AM Radio Down / Up</li>
+        <li><b>U</b> — Summon Mars Attacks Saucer</li>
+        <li><b>H</b> — Return Roadster to Highway Shoulder</li>
       </ul>
-      <p class="tip">Stay on US-163 or Valley Drive to save your whitewall tires. Off-road rocks will shred them — and you only have ONE spare! Hide behind mesas to break UFO pursuit.</p>
-      <button id="btn-help-close">Drive</button>
+      <p class="tip">Stay on Highway UT-47 / US-163 or Valley Drive to save your wide whitewalls. Off-road rocks shred tires fast — and you only carry ONE spare! Use the sandstone mesas to break UFO pursuit.</p>
+      <button id="btn-help-close">BACK ON THE HIGHWAY →</button>
     </div>
   </div>
 

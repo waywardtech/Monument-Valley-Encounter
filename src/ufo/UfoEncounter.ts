@@ -81,18 +81,28 @@ export class UfoEncounter {
     const rimRing = new THREE.Mesh(new THREE.TorusGeometry(11.35, 0.36, 12, 48), chromeMat);
     rimRing.rotation.x = Math.PI / 2;
 
-    // Iconic Mars Attacks glowing dome + retro spire antenna
+    // Iconic Mars Attacks glowing dome + retro spire antenna + 3 classic chrome saucer stabilizer fins
     const dome = new THREE.Mesh(new THREE.SphereGeometry(4.3, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), domeGlass);
     dome.position.y = 1.85;
     const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24, 3.6, 12), chromeMat);
     spire.position.y = 7.3;
+    const spireOrb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), new THREE.MeshBasicMaterial({ color: 0x4dffaa }));
+    spireOrb.position.y = 9.15;
+    for (let f = 0; f < 3; f++) {
+      const fa = (f / 3) * Math.PI * 2;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.2, 2.8), chromeMat);
+      fin.position.set(Math.cos(fa) * 9.8, 0.2, Math.sin(fa) * 9.8);
+      fin.rotation.y = -fa + Math.PI / 2;
+      fin.rotation.x = 0.25;
+      this.saucerMesh.add(fin);
+    }
 
     // Underside glowing tractor-beam emitter ring
     const emitterMat = new THREE.MeshBasicMaterial({ color: 0x55ffb8 });
     const emitter = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.45, 32), emitterMat);
     emitter.position.y = -2.0;
 
-    this.saucerMesh.add(hullMesh, lowerAccent, rimRing, dome, spire, emitter);
+    this.saucerMesh.add(hullMesh, lowerAccent, rimRing, dome, spire, spireOrb, emitter);
 
     // 12 pulsing neon rim lights
     const lightGeo = new THREE.SphereGeometry(0.45, 8, 8);
@@ -224,12 +234,12 @@ export class UfoEncounter {
         this.lostSightTimer = Math.max(0, this.lostSightTimer - dt * 1.4);
       }
 
-      // Tuned so skilled driving (high-speed US-163 runs, sharp drift turns, or hiding behind mesas) can JUST escape!
+      // Tuned so skilled driving can JUST escape, AND saucer hovers nicely inside Chase camera frame!
       const carFwd = roadster.getForwardVector();
       const lead = hasSight ? Math.min(roadster.speedMps * 0.45, 14) : 0;
       const targetX = roadster.position.x + carFwd.x * lead;
       const targetZ = roadster.position.z + carFwd.z * lead;
-      const targetY = Math.max(groundAtUfo + 25, roadster.position.y + 25);
+      const targetY = Math.max(groundAtUfo + 19, roadster.position.y + 19);
 
       const desired = new THREE.Vector3(targetX - this.position.x, targetY - this.position.y, targetZ - this.position.z);
       const maxSpeed = hasSight ? 39.5 : 22.0; // Roadster hits 47 m/s on US-163 -> just barely escapable!

@@ -75,6 +75,7 @@ class MonumentValleyApp {
       this.$('loading-fill').style.width = `${pct}%`;
     }, ultraMode);
     this.scene.add(this.terrain.mesh);
+    this.scene.add(this.terrain.roadsGroup);
     this.scene.add(this.terrain.propsGroup);
 
     this.$('loading-status').textContent = 'Building 1957 Roadster, Military Perimeter & Mars Attacks UFO...';
@@ -132,8 +133,8 @@ class MonumentValleyApp {
     this.spawnInfo = this.terrain.getScenicSpawn();
     this.roadster.spawnAt(this.spawnInfo.pos, this.spawnInfo.yaw);
     const spawnFwd = this.roadster.getForwardVector();
-    this.camPosSmooth.copy(this.spawnInfo.pos).addScaledVector(spawnFwd, -7.8).add(new THREE.Vector3(0, 3.1, 0));
-    this.camLookSmooth.copy(this.spawnInfo.pos).addScaledVector(spawnFwd, 10).add(new THREE.Vector3(0, 1.6, 0));
+    this.camPosSmooth.copy(this.spawnInfo.pos).addScaledVector(spawnFwd, -8.8).add(new THREE.Vector3(0, 3.0, 0));
+    this.camLookSmooth.copy(this.spawnInfo.pos).addScaledVector(spawnFwd, 12).add(new THREE.Vector3(0, 0.55, 0));
 
     this.ufo = new UfoEncounter(this.scene, () => {
       this.paused = true;
@@ -147,6 +148,7 @@ class MonumentValleyApp {
     this.bindInputs();
 
     this.$('loading-fill').style.width = '100%';
+    // Also show gas station & landmark labels cleanly right at start
     this.$('loading-status').textContent = 'Monument Valley Ready — 24×24 km USGS Terrain Loaded!';
     this.$('btn-start-drive').classList.remove('hidden');
 
@@ -166,10 +168,11 @@ class MonumentValleyApp {
   private setupHeatHazePost(): void {
     const w = Math.floor(window.innerWidth * this.renderer.getPixelRatio());
     const h = Math.floor(window.innerHeight * this.renderer.getPixelRatio());
-    // WebGL2 4x MSAA render target for razor-sharp anti-aliased chrome, mesas, and horizon!
+    // Linear HDR HalfFloat WebGL2 4x MSAA render target -> proper ACES Filmic tone mapping + sRGB encode!
     this.renderTarget = new THREE.WebGLRenderTarget(w, h, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
+      type: THREE.HalfFloatType,
       samples: 4,
     });
     this.postScene = new THREE.Scene();
@@ -180,6 +183,7 @@ class MonumentValleyApp {
         uTime: { value: 0 },
         uHaze: { value: 0 },
         uEmpGlitch: { value: 0 },
+        uExposure: { value: 1.05 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -194,7 +198,13 @@ class MonumentValleyApp {
         uniform float uTime;
         uniform float uHaze;
         uniform float uEmpGlitch;
+        uniform float uExposure;
         varying vec2 vUv;
+
+        // Narkowicz ACES Filmic tone mapping curve (classic 1957 Kodachrome film shoulder!)
+        vec3 acesFilm(vec3 x) {
+          return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+        }
 
         void main() {
           vec2 uv = vUv;
@@ -204,19 +214,23 @@ class MonumentValleyApp {
           float waveY = cos(uv.x * 65.0 + uTime * 4.1) * 0.0014 * uHaze * band;
           uv += vec2(waveX, waveY);
 
-          // Subtle chromatic EMP glitch when caught in UFO beam
+          vec3 col;
           if (uEmpGlitch > 0.01) {
             float shift = uEmpGlitch * 0.006 * sin(uTime * 35.0 + uv.y * 40.0);
             float r = texture2D(tDiffuse, uv + vec2(shift, 0.0)).r;
             float g = texture2D(tDiffuse, uv).g;
             float b = texture2D(tDiffuse, uv - vec2(shift, 0.0)).b;
-            vec3 col = vec3(r, g, b);
-            col += vec3(0.04, 0.22, 0.12) * uEmpGlitch * 0.35;
-            gl_FragColor = vec4(col, 1.0);
-            return;
+            col = vec3(r, g, b) + vec3(0.04, 0.22, 0.12) * uEmpGlitch * 0.35;
+          } else {
+            col = texture2D(tDiffuse, uv).rgb;
           }
 
-          gl_FragColor = texture2D(tDiffuse, uv);
+          // Subtle warm Kodachrome 35mm vignette + ACES Filmic + linear->sRGB output!
+          col = acesFilm(col * uExposure);
+          float vig = 1.0 - smoothstep(0.62, 1.35, length((vUv - 0.5) * 1.45));
+          col *= mix(0.86, 1.0, vig);
+          col = pow(col, vec3(1.0 / 2.2));
+          gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
@@ -367,11 +381,12 @@ class MonumentValleyApp {
   private updateCamera(dt: number, ufoProximity = 0): void {
     const fwd = this.roadster.getForwardVector();
     if (this.camMode === 'chase') {
-      // Smoothly pull back & tilt slightly higher during close UFO pursuit so the saucer + full ground beam stay dramatically in frame!
+      // Lower resting look target so full ARIZONA 57 plate & Dagmar bumper sit clearly above the triple-pod gauges;
+      // during UFO pursuit pull far back & pitch up so the FULL chrome saucer + 3 stabilizer fins + beam stay in frame!
       const ufoZoom = THREE.MathUtils.smoothstep(ufoProximity, 0.35, 0.85);
-      const backDist = 7.8 + ufoZoom * 10.5;
-      const upOffset = 3.1 + ufoZoom * 2.2;
-      const lookUp = 1.6 + ufoZoom * 6.5;
+      const backDist = 8.8 + ufoZoom * 18.5;
+      const upOffset = 3.0 + ufoZoom * 1.4;
+      const lookUp = 0.55 + ufoZoom * 10.5;
 
       const desiredPos = this.roadster.position
         .clone()
@@ -381,13 +396,13 @@ class MonumentValleyApp {
       desiredPos.y = Math.max(desiredPos.y, terrainY + 1.4);
 
       this.camPosSmooth.lerp(desiredPos, 1 - Math.exp(-dt * 5.5));
-      const lookTarget = this.roadster.position.clone().addScaledVector(fwd, 10).add(new THREE.Vector3(0, lookUp, 0));
+      const lookTarget = this.roadster.position.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, lookUp, 0));
       this.camLookSmooth.lerp(lookTarget, 1 - Math.exp(-dt * 7.5));
       this.camera.position.copy(this.camPosSmooth);
       this.camera.lookAt(this.camLookSmooth);
     } else if (this.camMode === 'cockpit') {
-      const localEye = new THREE.Vector3(0.38, 1.42, -0.35).applyEuler(this.roadster.group.rotation);
-      const localLook = new THREE.Vector3(0.38, 1.32, 18.0).applyEuler(this.roadster.group.rotation);
+      const localEye = new THREE.Vector3(0.38, 1.46, -0.22).applyEuler(this.roadster.group.rotation);
+      const localLook = new THREE.Vector3(0.38, 1.24, 18.0).applyEuler(this.roadster.group.rotation);
       this.camera.position.copy(this.roadster.position).add(localEye);
       this.camera.lookAt(this.roadster.position.clone().add(localLook));
     } else {
@@ -422,7 +437,7 @@ class MonumentValleyApp {
     const sb = this.$('surface-badge');
     const st = this.roadster.currentSurface.type;
     sb.className = `surface ${st}`;
-    sb.textContent = st === 'paved' ? 'US-163 PAVED' : st === 'dirt' ? 'VALLEY DRIVE DIRT' : 'OFF-ROAD HAZARD';
+    sb.textContent = st === 'paved' ? 'UT-47 / US-163' : st === 'dirt' ? 'VALLEY DRIVE' : 'OFF-ROAD HAZARD';
 
     // Time display
     this.$('time-display').textContent = this.atmosphere.getFormattedTime();
@@ -597,7 +612,9 @@ class MonumentValleyApp {
       u.uFogDensity.value = this.atmosphere.fogDensity;
       u.uCarPos.value.copy(this.roadster.position).add(new THREE.Vector3(0, 0.9, 0));
       u.uCarDir.value.copy(this.roadster.getForwardVector());
-      u.uHeadlights.value = this.roadster.electricsAlive && this.roadster.headlightsOn ? 1.0 : 0.0;
+      // Auto-dim sealed-beam headlight ground spill in broad daylight so asphalt & stripes shine cleanly!
+      const nightHeadlightGain = THREE.MathUtils.clamp(1.0 - (this.atmosphere.sunDir.y - 0.04) * 4.2, 0.0, 1.0);
+      u.uHeadlights.value = this.roadster.electricsAlive && this.roadster.headlightsOn ? nightHeadlightGain : 0.0;
       u.uBeamPos.value.copy(ufoStatus.beamWorldPos);
       u.uBeamRadius.value = ufoStatus.beamRadius;
       u.uBeamIntensity.value = ufoStatus.beamIntensity;

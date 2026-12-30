@@ -77,8 +77,8 @@ export class VintageRoadMap {
     ctx.stroke();
     ctx.fillStyle = '#6c4932';
     ctx.font = 'bold 10px Georgia, serif';
-    ctx.fillText('UTAH', 18, slY - 5);
-    ctx.fillText('ARIZONA', 18, slY + 12);
+    ctx.fillText('UTAH', W - 78, slY - 6);
+    ctx.fillText('ARIZONA', W - 88, slY + 13);
     ctx.restore();
 
     // 4. Military Restricted Perimeter Fence Ring
@@ -113,12 +113,26 @@ export class VintageRoadMap {
     }
     ctx.restore();
 
-    // 6. Real OpenStreetMap Paved Highways (US-163 in classic AAA red!)
+    // 6. Real OpenStreetMap Paved Highways (Double-cased 1957 AAA / Rand McNally style!)
     ctx.save();
-    ctx.strokeStyle = '#c42b1c';
-    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // Dark ink casing
+    ctx.strokeStyle = '#6e160d';
+    ctx.lineWidth = 4.8;
+    for (const way of terrain.roads.paved) {
+      if (way.points.length < 2) continue;
+      ctx.beginPath();
+      way.points.forEach(([wx, wz], i) => {
+        const [mx, my] = this.worldToMap(wx, wz);
+        if (i === 0) ctx.moveTo(mx, my);
+        else ctx.lineTo(mx, my);
+      });
+      ctx.stroke();
+    }
+    // Red highway fill
+    ctx.strokeStyle = '#d13020';
+    ctx.lineWidth = 2.8;
     for (const way of terrain.roads.paved) {
       if (way.points.length < 2) continue;
       ctx.beginPath();
@@ -130,6 +144,25 @@ export class VintageRoadMap {
       ctx.stroke();
     }
     ctx.restore();
+
+    // Authentic tiny route shields on main highway
+    const drawShield = (mx: number, my: number, txt: string) => {
+      ctx.save();
+      ctx.fillStyle = '#faf2dc';
+      ctx.strokeStyle = '#1d1d1d';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(mx - 12, my - 7, 24, 14);
+      ctx.strokeRect(mx - 12, my - 7, 24, 14);
+      ctx.fillStyle = '#1d1d1d';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(txt, mx, my + 3);
+      ctx.restore();
+    };
+    const [s1x, s1y] = this.worldToMap(-4800, -1900);
+    const [s2x, s2y] = this.worldToMap(1200, -5600);
+    drawShield(s1x, s1y, 'AZ 163');
+    drawShield(s2x, s2y, 'UT 47');
 
     // 7 & 8. Natural Landmarks + Man-Made 1950s Buildings with collision-free label placement!
     const placedBoxes: Array<{ x: number; y: number; w: number; h: number }> = [
@@ -237,6 +270,25 @@ export class VintageRoadMap {
     ctx.font = 'italic 9px Georgia, serif';
     ctx.fillText('Scale: 15 miles across • US-163 Paved', 24, 61);
 
+    // Scale Bar (bottom-left parchment corner)
+    const barPx = (8046.72 / this.worldSize) * W; // 5 miles in pixels
+    ctx.fillStyle = 'rgba(244, 232, 204, 0.9)';
+    ctx.fillRect(14, H - 36, barPx + 24, 24);
+    ctx.strokeStyle = '#5a3a22';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(14, H - 36, barPx + 24, 24);
+    ctx.strokeStyle = '#2b190d';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(26, H - 19);
+    ctx.lineTo(26 + barPx, H - 19);
+    ctx.stroke();
+    ctx.fillStyle = '#2b190d';
+    ctx.font = 'bold 8.5px monospace';
+    ctx.fillText('0', 24, H - 24);
+    ctx.fillText('2.5', 22 + barPx * 0.5 - 6, H - 24);
+    ctx.fillText('5 MI', 18 + barPx - 6, H - 24);
+
     // Compass Rose (top-right)
     const rx = W - 44;
     const ry = 44;
@@ -287,11 +339,13 @@ export class VintageRoadMap {
     ctx.stroke();
     ctx.restore();
 
-    // Label "YOU ARE HERE"
+    // Label "YOU" neatly offset below-left to avoid overlapping Mitchell Butte / Gas Station labels
     ctx.save();
+    ctx.fillStyle = 'rgba(239, 226, 196, 0.9)';
+    ctx.fillRect(cx - 35, cy + 9, 26, 12);
     ctx.fillStyle = '#8a1610';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText('YOU', cx + 11, cy + 4);
+    ctx.font = 'bold 9.5px monospace';
+    ctx.fillText('YOU', cx - 32, cy + 18);
     ctx.restore();
 
     // Live UFO Radar Blip if active!

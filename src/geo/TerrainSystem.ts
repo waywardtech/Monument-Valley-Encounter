@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getAsphaltRoadTexture, getDirtRoadTexture } from '../utils/ProceduralTextures';
 
 export interface Landmark {
   name: string;
@@ -49,6 +50,7 @@ export class TerrainSystem {
   public mesh!: THREE.Mesh;
   public material!: THREE.ShaderMaterial;
   public propsGroup = new THREE.Group();
+  public roadsGroup = new THREE.Group();
 
   private halfSize = 12000;
   private cellSize = 1;
@@ -151,7 +153,10 @@ export class TerrainSystem {
     onProgress?.(ultraMode ? 'Building Ultra 1024×1024 photoreal terrain mesh...' : 'Building 24×24 km photoreal sandstone terrain mesh...', 70);
     this.buildTerrainMesh(ultraMode);
 
-    onProgress?.('Scattering desert boulders & sagebrush...', 85);
+    onProgress?.('Laying 1957 asphalt highways & graded Valley Drive...', 80);
+    this.buildRoadRibbons();
+
+    onProgress?.('Scattering desert boulders & sagebrush...', 86);
     this.buildDesertProps();
   }
 
@@ -224,37 +229,50 @@ export class TerrainSystem {
     return true;
   }
 
-  /** Find a scenic spawn point on US-163 facing the Mittens */
-  public getScenicSpawn(): { pos: THREE.Vector3; yaw: number } {
-    // Pick a paved road point west/northwest of West Mitten Butte facing east-southeast
+  /** Find a scenic spawn point on the main paved highway (SR-47 / US-163) aligned to the right-hand lane facing the Mittens */
+  public getScenicSpawn(): { pos: THREE.Vector3; yaw: number; roadDir: THREE.Vector3 } {
     const mitten = this.meta.landmarks.find((l) => l.name === 'West Mitten Butte');
     const targetX = mitten ? mitten.x : -1000;
     const targetZ = mitten ? mitten.z : -500;
 
     let bestPt: [number, number] | null = null;
+    let bestDir = new THREE.Vector3(0.75, 0, -0.66).normalize();
     let bestScore = Infinity;
 
     for (const way of this.roads.paved) {
-      for (const pt of way.points) {
+      const pts = way.points;
+      if (pts.length < 3) continue;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const pt = pts[i];
         const dx = pt[0] - targetX;
         const dz = pt[1] - targetZ;
         const dist = Math.hypot(dx, dz);
-        // Ideal scenic distance: 2.2 - 4.5 km from West Mitten Butte, well inside perimeter
         if (dist > 1800 && dist < 5000 && Math.hypot(pt[0], pt[1]) < this.meta.perimeterRadiusM - 1500) {
           const score = Math.abs(dist - 3200);
           if (score < bestScore) {
             bestScore = score;
             bestPt = pt;
+            const prev = pts[i - 1];
+            const next = pts[i + 1];
+            const seg = new THREE.Vector3(next[0] - prev[0], 0, next[1] - prev[1]).normalize();
+            // Point the roadster roughly toward West Mitten Butte along the actual road!
+            const toMitten = new THREE.Vector3(targetX - pt[0], 0, targetZ - pt[1]).normalize();
+            bestDir = seg.dot(toMitten) >= 0 ? seg : seg.negate();
           }
         }
       }
     }
 
-    const sx = bestPt ? bestPt[0] : -3600;
-    const sz = bestPt ? bestPt[1] : -1800;
-    const sy = this.getHeight(sx, sz) + 1.0;
-    const yaw = Math.atan2(targetX - sx, targetZ - sz);
-    return { pos: new THREE.Vector3(sx, sy, sz), yaw };
+    const cx = bestPt ? bestPt[0] : -3729.1;
+    const cz = bestPt ? bestPt[1] : 1181.8;
+    // Offset slightly into the American RIGHT-hand lane (+right vector when facing bestDir)
+    const rightX = -bestDir.z;
+    const rightZ = bestDir.x;
+    const sx = cx + rightX * 2.2;
+    const sz = cz + rightZ * 2.2;
+    const sy = this.getHeight(sx, sz) + 0.15;
+    const yaw = Math.atan2(bestDir.x, bestDir.z);
+    return { pos: new THREE.Vector3(sx, sy, sz), yaw, roadDir: bestDir.clone() };
   }
 
   /** Find all points where paved roads cross the military perimeter circle */
@@ -370,28 +388,31 @@ export class TerrainSystem {
 
         void main() {
           vec3 N = normalize(vNormal);
-          vec3 satCol = texture2D(uSatTex, vUv).rgb;
+          // Avoid black satellite ortho-shadow crushing on flat desert floor
+          vec3 satCol = max(pow(max(texture2D(uSatTex, vUv).rgb, vec3(0.001)), vec3(2.2)), vec3(0.065, 0.032, 0.018));
           vec3 mask = texture2D(uMaskTex, vUv).rgb;
 
           float slope = clamp(1.0 - N.y, 0.0, 1.0);
-          float cliffMask = smoothstep(0.14, 0.42, slope);
+          float cliffMask = smoothstep(0.14, 0.40, slope);
 
-          // Procedural De Chelly & Organ Rock Sandstone horizontal strata on steep cliffs
+          // Procedural De Chelly & Organ Rock Sandstone horizontal strata on steep cliffs (linear colors!)
           float warp = fbm(vWorldPos.xz * 0.008) * 14.0;
           float bandCoord = (vWorldPos.y + warp) * 0.14;
           float strata = sin(bandCoord * 3.14159) * 0.5 + 0.5;
           float fineStrata = noise(vec2(vWorldPos.y * 0.55, (vWorldPos.x + vWorldPos.z) * 0.015));
-          float verticalJoints = smoothstep(0.62, 0.92, noise(vec2((vWorldPos.x - vWorldPos.z) * 0.045, vWorldPos.y * 0.008)));
+          float verticalJoints = smoothstep(0.60, 0.90, noise(vec2((vWorldPos.x - vWorldPos.z) * 0.045, vWorldPos.y * 0.008)));
+          float talusMask = smoothstep(0.07, 0.22, slope) * (1.0 - cliffMask);
 
-          vec3 redSandstone = vec3(0.58, 0.24, 0.14);
-          vec3 ochreLayer   = vec3(0.74, 0.39, 0.22);
-          vec3 darkVarnish  = vec3(0.26, 0.12, 0.08);
+          vec3 redSandstone = vec3(0.46, 0.115, 0.048);
+          vec3 ochreLayer   = vec3(0.66, 0.23, 0.088);
+          vec3 darkVarnish  = vec3(0.14, 0.042, 0.022);
+          vec3 talusCol     = vec3(0.40, 0.135, 0.062);
           vec3 cliffCol = mix(redSandstone, ochreLayer, strata * 0.65 + fineStrata * 0.35);
           cliffCol = mix(cliffCol, darkVarnish, verticalJoints * 0.48);
 
           // Ground micro-detail grain + analytic bump normal (photoreal close-up sandstone & sand ripples)
           float camDist = length(cameraPosition - vWorldPos);
-          float detailFade = 1.0 - smoothstep(50.0, 900.0, camDist);
+          float detailFade = 1.0 - smoothstep(60.0, 950.0, camDist);
           float sandGrain = fbm(vWorldPos.xz * 0.45) - 0.5;
           float sandRipple = sin((vWorldPos.x * 1.1 + vWorldPos.z * 0.7) + sandGrain * 4.0) * 0.5;
           float pebble = noise(vWorldPos.xz * 3.2) - 0.5;
@@ -400,85 +421,86 @@ export class TerrainSystem {
           float h0 = fbm(vWorldPos.xz * 0.35 + vec2(vWorldPos.y * 0.06));
           float hx = fbm((vWorldPos.xz + vec2(0.4, 0.0)) * 0.35 + vec2(vWorldPos.y * 0.06));
           float hz = fbm((vWorldPos.xz + vec2(0.0, 0.4)) * 0.35 + vec2(vWorldPos.y * 0.06));
-          float strataBump = cos(bandCoord * 3.14159) * cliffMask * 0.28;
-          vec3 bumpOffset = vec3((h0 - hx) * 1.1, strataBump, (h0 - hz) * 1.1) * (0.28 + cliffMask * 0.65) * detailFade;
+          float strataBump = cos(bandCoord * 3.14159) * cliffMask * 0.34;
+          vec3 bumpOffset = vec3((h0 - hx) * 1.25, strataBump, (h0 - hz) * 1.25) * (0.28 + cliffMask * 0.72) * detailFade;
 
-          vec3 albedo = mix(satCol, cliffCol, cliffMask * 0.82);
-          // Warm Monument Valley red-earth boost so satellite looks richly sunlit
-          albedo *= vec3(1.07, 0.95, 0.88);
-          albedo += (sandGrain * 0.09 + pebble * 0.06 + sandRipple * 0.015) * detailFade;
+          vec3 albedo = mix(satCol, talusCol, talusMask * 0.35);
+          albedo = mix(albedo, cliffCol, cliffMask * 0.85);
+          // Warm Kodachrome 1957 Monument Valley red-earth balance
+          albedo *= vec3(1.12, 0.92, 0.80);
+          albedo += (sandGrain * 0.055 + pebble * 0.032 + sandRipple * 0.009) * detailFade;
 
-          // Road surface detail (weathered 1957 US-163 asphalt + faded yellow double line, graded red dirt)
-          float paved = smoothstep(0.35, 0.75, mask.r);
-          float dirt  = smoothstep(0.35, 0.75, mask.g) * (1.0 - paved);
-          float asphaltNoise = noise(vWorldPos.xz * 1.8) * 0.05;
-          vec3 asphaltCol = vec3(0.13, 0.13, 0.14) + asphaltNoise * detailFade;
-          vec3 dirtCol = mix(albedo, vec3(0.58, 0.28, 0.16), 0.38) + sandGrain * 0.07 * detailFade;
-          albedo = mix(albedo, dirtCol, dirt * 0.72);
-          albedo = mix(albedo, asphaltCol, paved * 0.88);
+          // Subtle far-field road darkening underneath 3D road ribbons (prevents far clipping gaps)
+          float paved = smoothstep(0.42, 0.82, mask.r);
+          float dirt  = smoothstep(0.42, 0.82, mask.g) * (1.0 - paved);
+          float farRoadBlend = smoothstep(180.0, 650.0, camDist);
+          vec3 asphaltCol = vec3(0.065, 0.064, 0.066);
+          vec3 dirtCol = vec3(0.38, 0.145, 0.068);
+          albedo = mix(albedo, dirtCol, dirt * (0.28 + 0.35 * farRoadBlend));
+          albedo = mix(albedo, asphaltCol, paved * (0.35 + 0.45 * farRoadBlend));
 
           vec3 microN = normalize(N + bumpOffset);
 
-          // Real-time GPU heightmap ray-march for dramatic Monument Valley mesa self-shadowing!
+          // Real-time GPU heightmap ray-march for dramatic Monument Valley mesa self-shadowing (Kodachrome soft shadows!)
           float mesaShadow = 1.0;
           if (uSunDir.y > 0.02) {
             vec2 sunStepUv = vec2(uSunDir.x, -uSunDir.z) / uWorldSize;
             float baseH = vWorldPos.y;
             float maxOcc = 0.0;
-            for (int s = 1; s <= 20; s++) {
-              float distM = float(s) * float(s) * 14.0;
+            for (int s = 1; s <= 16; s++) {
+              float distM = float(s) * float(s) * 18.0;
               vec2 sampleUv = vUv + sunStepUv * distM;
               if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) break;
               float sampleH = texture2D(uHeightTex, sampleUv).r * uMaxRelief;
-              float rayH = baseH + uSunDir.y * distM + 4.5;
+              float rayH = baseH + uSunDir.y * distM + 6.5;
               if (sampleH > rayH) {
-                maxOcc = max(maxOcc, clamp((sampleH - rayH) / 36.0, 0.0, 1.0));
+                maxOcc = max(maxOcc, clamp((sampleH - rayH) / 55.0, 0.0, 1.0));
               }
             }
-            mesaShadow = 1.0 - maxOcc * 0.74;
+            mesaShadow = 1.0 - maxOcc * 0.44;
           }
 
-          // Direct sun lighting + subtle desert quartz/asphalt specular glint
+          // Direct sun lighting + subtle desert quartz glint (calibrated for linear HDR -> ACES!)
           float NdotL = max(dot(microN, uSunDir), 0.0);
           float sunElev = clamp(uSunDir.y, 0.0, 1.0);
-          vec3 direct = uSunColor * NdotL * mesaShadow * (0.48 + 1.2 * smoothstep(0.0, 0.25, sunElev));
+          vec3 direct = uSunColor * NdotL * mesaShadow * (0.55 + 1.95 * smoothstep(0.0, 0.25, sunElev));
 
           vec3 viewToCam = normalize(cameraPosition - vWorldPos);
           vec3 halfVec = normalize(uSunDir + viewToCam);
-          float specPow = mix(18.0, 48.0, paved);
-          float specStrength = mix(0.04, 0.16, paved) * smoothstep(0.0, 0.2, sunElev);
+          float specPow = mix(22.0, 54.0, paved);
+          float specStrength = mix(0.025, 0.12, paved) * smoothstep(0.0, 0.2, sunElev);
           vec3 spec = uSunColor * pow(max(dot(microN, halfVec), 0.0), specPow) * specStrength * mesaShadow;
 
-          // Hemisphere ambient (sky top + warm sandstone ground bounce)
-          vec3 hemi = mix(vec3(0.38, 0.18, 0.10) * (0.15 + sunElev * 0.85), uSkyZenith * 0.45, microN.y * 0.5 + 0.5);
-          vec3 color = albedo * (direct + hemi * 0.55 + uAmbient * 0.35) + spec;
+          // Hemisphere ambient (bright Arizona sky top + warm sunlit sandstone bounce prevents crushed black bands!)
+          vec3 hemi = mix(vec3(0.42, 0.17, 0.085) * (0.16 + sunElev * 0.95), uSkyZenith * 0.65 + vec3(0.14, 0.12, 0.10), microN.y * 0.5 + 0.5);
+          vec3 color = albedo * (direct + hemi * 0.85 + vec3(0.08, 0.045, 0.028) * sunElev) + spec;
 
-          // Roadster headlights cone on ground (night / twilight)
+          // Roadster sealed-beam incandescent headlights cone on ground (dusk / night!)
           if (uHeadlights > 0.01) {
             vec3 toFrag = vWorldPos - uCarPos;
             float d = length(toFrag);
             if (d < 130.0 && d > 1.0) {
               vec3 dir = toFrag / d;
-              float cone = smoothstep(0.76, 0.96, dot(dir, uCarDir));
-              float atten = 1.0 / (1.0 + 0.0022 * d * d);
-              color += albedo * vec3(1.0, 0.92, 0.72) * cone * atten * 3.8 * uHeadlights;
+              float cone = smoothstep(0.80, 0.96, dot(dir, uCarDir));
+              float atten = 1.0 / (1.0 + 0.0028 * d * d);
+              color += albedo * vec3(1.0, 0.85, 0.58) * cone * atten * 4.5 * uHeadlights;
             }
           }
 
           // Mars Attacks UFO glowing green/cyan tractor beam illumination on ground
           if (uBeamIntensity > 0.01) {
             float bd = length(vWorldPos.xz - uBeamPos.xz);
-            float spot = exp(-(bd * bd) / (uBeamRadius * uBeamRadius * 0.85));
-            float ring = smoothstep(uBeamRadius * 1.1, uBeamRadius * 0.85, bd) * smoothstep(uBeamRadius * 0.5, uBeamRadius * 0.85, bd);
-            color += vec3(0.18, 1.0, 0.58) * (spot * 1.4 + ring * 0.7) * uBeamIntensity;
+            float spot = exp(-(bd * bd) / (uBeamRadius * uBeamRadius * 0.82));
+            float ring = smoothstep(uBeamRadius * 1.08, uBeamRadius * 0.88, bd) * smoothstep(uBeamRadius * 0.62, uBeamRadius * 0.88, bd);
+            color += vec3(0.08, 1.35, 0.52) * (spot * 1.45 + ring * 0.95) * uBeamIntensity;
           }
 
           // Physically inspired aerial perspective distance haze
-          float fogFactor = 1.0 - exp(-pow(camDist * uFogDensity, 1.45));
-          fogFactor = clamp(fogFactor, 0.0, 0.96);
+          float fogFactor = 1.0 - exp(-pow(camDist * uFogDensity, 1.35));
+          fogFactor = clamp(fogFactor, 0.0, 0.94);
           vec3 viewDir = normalize(vWorldPos - cameraPosition);
           float sunScatter = pow(max(dot(viewDir, uSunDir), 0.0), 6.0);
-          vec3 fogCol = mix(uSkyHorizon, uSunColor, sunScatter * 0.35);
+          vec3 fogCol = mix(uSkyHorizon, uSunColor, sunScatter * 0.32);
           color = mix(color, fogCol, fogFactor);
 
           gl_FragColor = vec4(color, 1.0);
@@ -489,6 +511,101 @@ export class TerrainSystem {
     this.mesh = new THREE.Mesh(geom, this.material);
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+  }
+
+  /** Build crisp 3D terrain-conforming road ribbon meshes along all real OSM paved & dirt ways */
+  private buildRoadRibbons(): void {
+    const buildLayer = (ways: RoadWay[], halfWidth: number, tex: THREE.CanvasTexture, uvLenM: number, yOffset: number, roughness: number, polyOffset: number) => {
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
+      let vCursor = 0;
+
+      const maxR = this.meta.perimeterRadiusM + 120;
+      for (const way of ways) {
+        if (way.points.length < 2) continue;
+        // Resample segments every ~14m so ribbons conform smoothly across desert dips & rises
+        const resampled: Array<[number, number, number]> = [];
+        let distAcc = 0;
+        for (let i = 0; i < way.points.length - 1; i++) {
+          const [x0, z0] = way.points[i];
+          const [x1, z1] = way.points[i + 1];
+          if (Math.hypot(x0, z0) > maxR && Math.hypot(x1, z1) > maxR) continue;
+          const segLen = Math.hypot(x1 - x0, z1 - z0);
+          if (segLen < 0.5) continue;
+          const steps = Math.max(1, Math.ceil(segLen / 14.0));
+          for (let s = 0; s < steps; s++) {
+            const t = s / steps;
+            resampled.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, distAcc + segLen * t]);
+          }
+          distAcc += segLen;
+        }
+        const last = way.points[way.points.length - 1];
+        if (Math.hypot(last[0], last[1]) <= maxR) {
+          resampled.push([last[0], last[1], distAcc]);
+        }
+        if (resampled.length < 2) continue;
+
+        const baseVertex = vCursor;
+        for (let i = 0; i < resampled.length; i++) {
+          const [x, z, d] = resampled[i];
+          const prev = resampled[Math.max(0, i - 1)];
+          const next = resampled[Math.min(resampled.length - 1, i + 1)];
+          const tx = next[0] - prev[0];
+          const tz = next[1] - prev[1];
+          const tLen = Math.hypot(tx, tz) || 1;
+          const nx = -tz / tLen;
+          const nz = tx / tLen;
+
+          const lx = x - nx * halfWidth;
+          const lz = z - nz * halfWidth;
+          const rx = x + nx * halfWidth;
+          const rz = z + nz * halfWidth;
+          const ly = this.getHeight(lx, lz) + yOffset;
+          const ry = this.getHeight(rx, rz) + yOffset;
+          const cy = this.getHeight(x, z) + yOffset + 0.04; // slight road crown!
+
+          positions.push(lx, ly, lz, x, cy, z, rx, ry, rz);
+          const v = d / uvLenM;
+          uvs.push(0.0, v, 0.5, v, 1.0, v);
+          vCursor += 3;
+        }
+
+        for (let i = 0; i < resampled.length - 1; i++) {
+          const a = baseVertex + i * 3;
+          const b = a + 3;
+          // Counter-clockwise upward (+Y) winding
+          indices.push(a, a + 1, b, a + 1, b + 1, b);
+          indices.push(a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
+        }
+      }
+
+      if (indices.length === 0) return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        alphaTest: 0.05,
+        roughness,
+        metalness: 0.02,
+        polygonOffset: true,
+        polygonOffsetFactor: polyOffset,
+        polygonOffsetUnits: polyOffset,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      this.roadsGroup.add(mesh);
+    };
+
+    // Dirt graded roads first (Valley Drive 17-mile scenic loop)
+    buildLayer(this.roads.dirt, 4.6, getDirtRoadTexture(), 14.0, 0.14, 0.96, -1);
+    // Paved 1957 SR-47 / US-163 highway on top with crisp white dashed centerline & red-dust verges
+    buildLayer(this.roads.paved, 5.8, getAsphaltRoadTexture(), 16.0, 0.22, 0.86, -2);
   }
 
   private buildDesertProps(): void {

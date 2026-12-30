@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getHeadscarfTexture } from '../utils/ProceduralTextures';
 
 export interface GazeContext {
   elapsed: number;
@@ -66,8 +67,8 @@ export class OccupantsSystem {
   private driverOutsidePos = new THREE.Vector3();
 
   // Seat coordinates in car-local space (+X = left/driver, -X = right/passenger, +Z = forward)
-  private readonly driverSeat = new THREE.Vector3(0.38, 0.86, -0.42);
-  private readonly passengerSeat = new THREE.Vector3(-0.38, 0.86, -0.44);
+  private readonly driverSeat = new THREE.Vector3(0.38, 0.80, -0.44);
+  private readonly passengerSeat = new THREE.Vector3(-0.38, 0.80, -0.46);
 
   constructor() {
     this.buildJamesDeanDriver();
@@ -94,17 +95,21 @@ export class OccupantsSystem {
     legs.position.set(0, 0.02, 0.16);
     this.driverRoot.add(legs);
 
-    // Torso (red Harrington jacket open over white T-shirt)
+    // Torso (red Harrington jacket open over white T-shirt, rounded 1950s shoulders!)
     this.driverTorso.position.set(0, 0.08, 0);
-    const jacketBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.22), redJacket);
+    const jacketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.16, 0.42, 12), redJacket);
+    jacketBody.scale.set(1.12, 1.0, 0.68);
     jacketBody.position.set(0, 0.24, 0);
-    const teeFront = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.40, 0.23), whiteTee);
+    const teeFront = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.39, 0.245), whiteTee);
     teeFront.position.set(0, 0.24, 0.005);
+    const shoulderCap = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.26, 6, 10), redJacket);
+    shoulderCap.rotation.z = Math.PI / 2;
+    shoulderCap.position.set(0, 0.41, 0);
     // Popped jacket collar
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.11, 12, 1, true, Math.PI * 0.25, Math.PI * 1.5), redJacket);
-    collar.position.set(0, 0.46, -0.02);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.11, 14, 1, true, Math.PI * 0.25, Math.PI * 1.5), redJacket);
+    collar.position.set(0, 0.47, -0.02);
     collar.rotation.y = Math.PI;
-    this.driverTorso.add(jacketBody, teeFront, collar);
+    this.driverTorso.add(jacketBody, teeFront, shoulderCap, collar);
 
     // Arms reaching toward steering wheel (+Z)
     const armGeo = new THREE.CylinderGeometry(0.055, 0.048, 0.44, 10);
@@ -129,22 +134,28 @@ export class OccupantsSystem {
 
     // Head with sculpted 1950s pompadour & wayfarer shades
     this.driverHead.position.set(0, 0.56, 0.02);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 10), skin);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.1, 10), skin);
     neck.position.set(0, -0.05, 0);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), skin);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 16), skin);
     skull.scale.set(0.92, 1.08, 0.98);
+    // Ears for clean silhouette from behind/sides
+    const earGeo = new THREE.SphereGeometry(0.024, 8, 8);
+    const earL = new THREE.Mesh(earGeo, skin);
+    earL.position.set(0.10, 0.0, -0.01);
+    const earR = earL.clone();
+    earR.position.x = -0.10;
     // Iconic swept-back pompadour wave
-    const pompMain = new THREE.Mesh(new THREE.SphereGeometry(0.122, 14, 12), darkHair);
-    pompMain.position.set(0, 0.045, -0.015);
-    pompMain.scale.set(0.95, 0.85, 1.15);
-    const pompWave = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.075, 0.14), darkHair);
-    pompWave.position.set(0.01, 0.105, 0.045);
-    pompWave.rotation.x = -0.25;
+    const pompMain = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 14), darkHair);
+    pompMain.position.set(0, 0.045, -0.018);
+    pompMain.scale.set(0.96, 0.85, 1.16);
+    const pompWave = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.085, 6, 10), darkHair);
+    pompWave.rotation.z = Math.PI / 2;
+    pompWave.position.set(0, 0.11, 0.048);
     // Wayfarer shades
-    const shadesBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.045, 0.04), shades);
-    shadesBar.position.set(0, 0.015, 0.105);
+    const shadesBar = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.042, 0.038), shades);
+    shadesBar.position.set(0, 0.015, 0.102);
 
-    this.driverHead.add(neck, skull, pompMain, pompWave, shadesBar);
+    this.driverHead.add(neck, skull, earL, earR, pompMain, pompWave, shadesBar);
     this.driverTorso.add(this.driverHead);
     this.driverRoot.add(this.driverTorso);
   }
@@ -152,7 +163,11 @@ export class OccupantsSystem {
   private buildStarletPassenger(): void {
     const skin = new THREE.MeshStandardMaterial({ color: 0xebbfa0, roughness: 0.62 });
     const dress = new THREE.MeshStandardMaterial({ color: 0xf7e3c6, roughness: 0.72 }); // 1950s cream sundress
-    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xe85d52, roughness: 0.55, side: THREE.DoubleSide }); // Coral-red silk headscarf!
+    const scarfMat = new THREE.MeshStandardMaterial({
+      map: getHeadscarfTexture(),
+      roughness: 0.48,
+      side: THREE.DoubleSide,
+    }); // Vintage coral-red polka-dot silk headscarf!
     const blondeHair = new THREE.MeshStandardMaterial({ color: 0xe6be6a, roughness: 0.45 });
     const catEyeFrame = new THREE.MeshStandardMaterial({ color: 0xf7f2e8, roughness: 0.25 });
     const darkLens = new THREE.MeshPhysicalMaterial({ color: 0x161218, roughness: 0.06, clearcoat: 1.0 });

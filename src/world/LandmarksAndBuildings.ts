@@ -1,5 +1,15 @@
 import * as THREE from 'three';
 import { TerrainSystem } from '../geo/TerrainSystem';
+import {
+  getCorrugatedTinTexture,
+  getGasGlobeTexture,
+  getJuniperLogTexture,
+  getNavajoRugTexture,
+  getPorcelainTileTexture,
+  getRouteShieldTexture,
+  getSandstoneMasonryTexture,
+  getSignTexture,
+} from '../utils/ProceduralTextures';
 
 export interface MapFeature {
   name: string;
@@ -15,29 +25,32 @@ export class LandmarksAndBuildings {
   constructor(terrain: TerrainSystem) {
     this.buildHistoricSites(terrain);
     this.buildHighwaySignposts(terrain);
+    this.buildBurmaShaveAndUtilityPoles(terrain);
   }
 
   private buildHistoricSites(terrain: TerrainSystem): void {
-    // 1. Goulding's Trading Post & Lodge (historic 1923-1950s John Ford Westerns HQ, NW of Mittens)
+    // 1. Goulding's Trading Post & Lodge (historic 1923–1957 Westerns HQ, real NW bench)
     const gouldings = { x: -7200, z: -2400 };
     this.features.push({ name: "Goulding's Trading Post", kind: 'trading_post', ...gouldings });
     this.group.add(this.makeTradingPost(terrain, gouldings.x, gouldings.z));
 
-    // 2. 1957 Roadside Filling Station & Diner right alongside US-163 near spawn
+    // 2. 1957 Valley Rim Gas & Diner positioned cleanly off the RIGHT shoulder facing DIRECTLY onto the highway!
     const spawn = terrain.getScenicSpawn();
-    const gasX = spawn.pos.x + 28;
-    const gasZ = spawn.pos.z + 22;
+    const rightX = -spawn.roadDir.z;
+    const rightZ = spawn.roadDir.x;
+    const gasX = spawn.pos.x + spawn.roadDir.x * 58 + rightX * 16.5;
+    const gasZ = spawn.pos.z + spawn.roadDir.z * 58 + rightZ * 16.5;
     this.features.push({ name: 'Valley Rim Gas & Diner', kind: 'gas_station', x: gasX, z: gasZ });
     this.group.add(this.make1950sGasStation(terrain, gasX, gasZ, spawn.yaw));
 
-    // 3. John Ford's Point Overlook Corral & Hitching Post
+    // 3. John Ford's Point Overlook Corral, Hitching Post & Routed Timber Plaque
     const jfp = terrain.meta.landmarks.find((l) => l.name === "John Ford's Point");
     if (jfp) {
       this.features.push({ name: "John Ford's Point Corral", kind: 'overlook', x: jfp.x, z: jfp.z });
       this.group.add(this.makeOverlookCorral(terrain, jfp.x, jfp.z));
     }
 
-    // 4. Traditional Navajo Hogan Homesteads (respectfully placed on valley flats)
+    // 4. Traditional Navajo Hogan Homesteads (octagonal juniper-log & red-earth hogans + ramada shade)
     const hoganCoords: [string, number, number][] = [
       ['Navajo Hogan (Mitten Flat)', -1850, -280],
       ['Navajo Hogan (Valley Drive)', 950, 1450],
@@ -61,82 +74,119 @@ export class LandmarksAndBuildings {
     });
   }
 
-  private makeSignTexture(bg: string, fg: string, line1: string, line2: string): THREE.CanvasTexture {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 160;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 160);
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, 496, 144);
-    ctx.fillStyle = fg;
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 44px Georgia, serif';
-    ctx.fillText(line1, 256, 74);
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(line2, 256, 122);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
   private makeTradingPost(terrain: TerrainSystem, x: number, z: number): THREE.Group {
     const g = new THREE.Group();
     const y = terrain.getHeight(x, z);
     g.position.set(x, y, z);
 
-    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0x9c5a3c, roughness: 0.92 });
-    const timberMat = new THREE.MeshStandardMaterial({ color: 0x5c3a24, roughness: 0.88 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x7c2d22, roughness: 0.8 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0xffd79a, emissive: 0x704214, emissiveIntensity: 0.45 });
+    const sandstoneMat = new THREE.MeshStandardMaterial({
+      map: getSandstoneMasonryTexture(),
+      roughness: 0.92,
+    });
+    const timberMat = new THREE.MeshStandardMaterial({
+      map: getJuniperLogTexture(),
+      roughness: 0.88,
+    });
+    const roofMat = new THREE.MeshStandardMaterial({
+      map: getCorrugatedTinTexture('#7e3226'),
+      roughness: 0.72,
+      metalness: 0.25,
+    });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xffd79a,
+      emissive: 0x804b14,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+    });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.65, metalness: 0.65 });
 
-    // Main two-story stone lodge
+    // Ground dirt pad so lodge sits cleanly on slope
+    const foundation = new THREE.Mesh(new THREE.BoxGeometry(19.5, 2.2, 16.5), sandstoneMat);
+    foundation.position.set(0, -0.7, 1.5);
+    g.add(foundation);
+
+    // Main two-story Monument Valley sandstone trading post
     const mainBldg = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 10), sandstoneMat);
     mainBldg.position.set(0, 3.1, 0);
     mainBldg.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.7, 11.2), roofMat);
-    roof.position.set(0, 6.5, 0);
+    mainBldg.receiveShadow = true;
 
-    // Covered wooden trading-post porch + pillars
-    const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.35, 3.8), timberMat);
-    porchRoof.position.set(0, 3.4, 6.6);
+    // Pitched corrugated tin roof + projecting timber vigas (classic Southwest territorial style)
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.45, 11.4), roofMat);
+    roof.position.set(0, 6.35, 0);
+    for (let vx = -7.0; vx <= 7.0; vx += 1.75) {
+      const viga = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 11.6, 8), timberMat);
+      viga.rotation.x = Math.PI / 2;
+      viga.position.set(vx, 5.75, 0);
+      g.add(viga);
+    }
+
+    // Covered wooden porch with timber posts & cross-braces
+    const porchDeck = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.4, 4.2), timberMat);
+    porchDeck.position.set(0, 0.2, 6.8);
+    const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.3, 4.2), roofMat);
+    porchRoof.position.set(0, 3.55, 6.8);
+    porchRoof.rotation.x = 0.08;
     for (const px of [-7.4, -3.7, 0, 3.7, 7.4]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.4, 8), timberMat);
-      post.position.set(px, 1.7, 8.2);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 3.4, 8), timberMat);
+      post.position.set(px, 1.85, 8.5);
       g.add(post);
     }
 
-    // Warm lit trading-post windows
-    for (const wx of [-4.5, 0, 4.5]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 0.12), glassMat);
-      win.position.set(wx, 2.2, 5.05);
-      g.add(win);
+    // Multi-pane warm lit windows + front door
+    for (const wx of [-4.6, 4.6]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 0.18), timberMat);
+      frame.position.set(wx, 2.2, 5.04);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.20), glassMat);
+      win.position.set(wx, 2.2, 5.06);
+      const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.45, 0.22), timberMat);
+      mullionV.position.set(wx, 2.2, 5.07);
+      const mullionH = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.08, 0.22), timberMat);
+      mullionH.position.set(wx, 2.2, 5.07);
+      g.add(frame, win, mullionV, mullionH);
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 0.18), timberMat);
+    door.position.set(0, 1.6, 5.05);
+    g.add(door);
+
+    // Colorful geometric Navajo Rug display rack hanging on porch!
+    for (const [rx, v] of [[-2.0, 0], [2.0, 1]] as [number, number][]) {
+      const rug = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.5, 2.4),
+        new THREE.MeshStandardMaterial({ map: getNavajoRugTexture(v), side: THREE.DoubleSide, roughness: 0.9 })
+      );
+      rug.position.set(rx, 1.9, 8.52);
+      g.add(rug);
     }
 
-    // Wooden desert water tower beside lodge
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.2, 14), timberMat);
-    tank.position.set(12, 8.2, -2);
-    const tankCap = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.4, 14), roofMat);
-    tankCap.position.set(12, 10.5, -2);
-    for (const lx of [-1.4, 1.4]) {
-      for (const lz of [-1.4, 1.4]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.8, 0.24), timberMat);
-        leg.position.set(12 + lx, 3.4, -2 + lz);
+    // Vintage wood-stave desert water tower with steel tension hoops & X-braced legs
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 3.4, 16), timberMat);
+    tank.position.set(12.2, 8.2, -2);
+    for (const hy of [6.9, 7.8, 8.7, 9.5]) {
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(2.24, 0.05, 6, 18), steelMat);
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.set(12.2, hy, -2);
+      g.add(hoop);
+    }
+    const tankCap = new THREE.Mesh(new THREE.ConeGeometry(2.55, 1.5, 16), roofMat);
+    tankCap.position.set(12.2, 10.65, -2);
+    for (const lx of [-1.45, 1.45]) {
+      for (const lz of [-1.45, 1.45]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 7.2, 0.24), timberMat);
+        leg.position.set(12.2 + lx, 3.4, -2 + lz);
         g.add(leg);
       }
     }
 
-    // Historic painted wooden Trading Post sign
-    const tpSignTex = this.makeSignTexture('#4b2c1a', '#f6e2b8', "GOULDING'S", 'TRADING POST & LODGE • EST. 1923');
+    // Hand-painted historic Trading Post sign
+    const tpSignTex = getSignTexture('overlook', "GOULDING'S", 'TRADING POST & LODGE', 'MONUMENT VALLEY • EST. 1923');
     const tpSign = new THREE.Mesh(
-      new THREE.BoxGeometry(9.2, 2.0, 0.16),
-      new THREE.MeshStandardMaterial({ map: tpSignTex, roughness: 0.7 })
+      new THREE.BoxGeometry(9.4, 2.1, 0.18),
+      new THREE.MeshStandardMaterial({ map: tpSignTex, roughness: 0.72 })
     );
-    tpSign.position.set(0, 4.4, 8.3);
+    tpSign.position.set(0, 4.5, 8.6);
 
-    g.add(mainBldg, roof, porchRoof, tank, tankCap, tpSign);
+    g.add(mainBldg, roof, porchDeck, porchRoof, tank, tankCap, tpSign);
     return g;
   }
 
@@ -144,66 +194,130 @@ export class LandmarksAndBuildings {
     const g = new THREE.Group();
     const y = terrain.getHeight(x, z);
     g.position.set(x, y, z);
+    // Face local +Z (canopy, ETHYL/REGULAR pumps & diner glass) DIRECTLY toward the highway (-right)!
     g.rotation.y = yaw + Math.PI / 2;
 
-    const stuccoMat = new THREE.MeshStandardMaterial({ color: 0xf0e6d2, roughness: 0.78 });
-    const redTrim = new THREE.MeshStandardMaterial({ color: 0xc92a22, roughness: 0.4 });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xeaf0f5, roughness: 0.15, metalness: 0.92 });
-    const neonMat = new THREE.MeshStandardMaterial({
-      color: 0xff5a3c,
-      emissive: 0xff3b22,
-      emissiveIntensity: 1.6,
+    const porcelainMat = new THREE.MeshStandardMaterial({
+      map: getPorcelainTileTexture(),
+      roughness: 0.28,
+      metalness: 0.15,
     });
+    const tealTrim = new THREE.MeshStandardMaterial({ color: 0x1e857c, roughness: 0.32, metalness: 0.25 });
+    const redTrim = new THREE.MeshStandardMaterial({ color: 0xc92a22, roughness: 0.32, metalness: 0.18 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xeef3f8, roughness: 0.1, metalness: 0.96 });
+    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x45403d, roughness: 0.9 });
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0xffe4aa,
       emissive: 0x996528,
-      emissiveIntensity: 0.5,
+      emissiveIntensity: 0.55,
+      roughness: 0.15,
     });
+    const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
 
-    // Classic 1950s Streamline Moderne service station box
-    const office = new THREE.Mesh(new THREE.BoxGeometry(10.5, 3.8, 5.8), stuccoMat);
-    office.position.set(0, 1.9, -2.5);
+    // Paved concrete/tarmac pull-off apron (sunk cleanly into desert shoulder!)
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(24, 2.2, 16), asphaltMat);
+    apron.position.set(0, -1.04, 2.2);
+    apron.receiveShadow = true;
+    g.add(apron);
+
+    // Main 1957 Streamline Moderne porcelain-enamel service office + garage bay
+    const office = new THREE.Mesh(new THREE.BoxGeometry(12.2, 4.0, 6.2), porcelainMat);
+    office.position.set(0, 2.0, -2.5);
     office.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(10.7, 0.45, 6.0), redTrim);
-    stripe.position.set(0, 3.5, -2.5);
+    office.receiveShadow = true;
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.55, 6.6), tealTrim);
+    fascia.position.set(0, 3.85, -2.5);
+    const redBand = new THREE.Mesh(new THREE.BoxGeometry(12.65, 0.22, 6.65), redTrim);
+    redBand.position.set(0, 3.5, -2.5);
 
-    // Big service-bay window
-    const win = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.0, 0.12), glassMat);
-    win.position.set(-2.2, 1.8, 0.45);
+    // Big plate-glass office window & corrugated garage bay door
+    const win = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.1, 0.14), glassMat);
+    win.position.set(-3.1, 1.85, 0.65);
+    const bayDoor = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 2.8, 0.16),
+      new THREE.MeshStandardMaterial({ map: getCorrugatedTinTexture('#b8b0a0'), roughness: 0.6, metalness: 0.4 })
+    );
+    bayDoor.position.set(3.2, 1.45, 0.62);
 
-    // Cantilevered canopy over fuel island
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.45, 5.2), stuccoMat);
-    canopy.position.set(0, 3.65, 3.0);
-    const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.25, 5.4), redTrim);
-    canopyTrim.position.set(0, 3.9, 3.0);
+    // Stainless-steel 1957 Diner neon awning over office window
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.18, 1.2), chrome);
+    awning.position.set(-3.1, 3.15, 1.15);
+    awning.rotation.x = 0.25;
 
-    const colL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.65, 10), chrome);
-    colL.position.set(-4.2, 1.82, 4.4);
+    // Cantilevered Streamline Moderne fuel canopy with porcelain trim & glowing underside tube light!
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.5, 5.6), porcelainMat);
+    canopy.position.set(0, 3.75, 3.2);
+    canopy.castShadow = true;
+    const canopyTrim = new THREE.Mesh(new THREE.BoxGeometry(12.7, 0.28, 5.8), redTrim);
+    canopyTrim.position.set(0, 4.02, 3.2);
+    const tubeLight = new THREE.Mesh(
+      new THREE.BoxGeometry(8.5, 0.08, 0.4),
+      new THREE.MeshBasicMaterial({ color: 0xfff7dd })
+    );
+    tubeLight.position.set(0, 3.48, 3.2);
+
+    const colL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.7, 12), chrome);
+    colL.position.set(-4.6, 1.85, 4.8);
     const colR = colL.clone();
-    colR.position.x = 4.2;
+    colR.position.x = 4.6;
 
-    // Twin 1950s rounded red gas pumps on concrete island
-    const island = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.22, 1.4), new THREE.MeshStandardMaterial({ color: 0x99958c }));
-    island.position.set(0, 0.11, 3.4);
-    for (const px of [-1.4, 1.4]) {
-      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.55, 0.46), redTrim);
-      pump.position.set(px, 0.98, 3.4);
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), neonMat);
-      globe.position.set(px, 1.92, 3.4);
-      g.add(pump, globe);
+    // Twin detailed 1957 Tokheim/Wayne rounded gas pumps with glowing "ETHYL" & "REGULAR" globes!
+    const island = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.24, 1.55), new THREE.MeshStandardMaterial({ color: 0xb8b2a6 }));
+    island.position.set(0, 0.12, 3.6);
+    const globes: Array<[number, string, string]> = [
+      [-1.7, 'ETHYL', '#b82218'],
+      [1.7, 'REGULAR', '#1e7870'],
+    ];
+    for (const [px, label, color] of globes) {
+      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.62, 0.52), redTrim);
+      pump.position.set(px, 1.02, 3.6);
+      const face = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.56), new THREE.MeshBasicMaterial({ color: 0xfff0c8 }));
+      face.position.set(px, 1.32, 3.6);
+      const chromeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.56), chrome);
+      chromeTrim.position.set(px, 1.72, 3.6);
+      const globeMat = new THREE.MeshStandardMaterial({
+        map: getGasGlobeTexture(label, color),
+        emissive: 0xffe4aa,
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+      });
+      const globe = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.16, 18), globeMat);
+      globe.rotation.x = Math.PI / 2;
+      globe.position.set(px, 2.08, 3.6);
+      const hose = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 14, Math.PI), rubberMat);
+      hose.position.set(px + 0.38, 1.05, 3.6);
+      hose.rotation.z = -Math.PI / 2;
+      g.add(pump, face, chromeTrim, globe, hose);
     }
 
-    // Tall roadside glowing "VALLEY RIM GAS • DINER" retro pylon sign
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 7.2, 10), chrome);
-    pole.position.set(-6.5, 3.6, 5.0);
-    const gasSignTex = this.makeSignTexture('#b8241c', '#fff4d2', 'VALLEY RIM GAS', 'DINER • ICE COLD SODA • 1957');
-    const signBox = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 1.6, 0.35),
-      new THREE.MeshStandardMaterial({ map: gasSignTex, emissive: 0x551810, emissiveIntensity: 0.65, roughness: 0.35 })
-    );
-    signBox.position.set(-6.5, 7.2, 5.0);
+    // Classic 1950s red soda cooler & stacked oil drums outside garage bay
+    const cooler = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.92, 0.72), redTrim);
+    cooler.position.set(-5.6, 0.46, 1.35);
+    g.add(cooler);
+    for (const [dx, dz] of [[5.8, 1.2], [6.4, 1.4], [6.1, 1.8]]) {
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 12), tealTrim);
+      drum.position.set(dx, 0.48, dz);
+      g.add(drum);
+    }
 
-    g.add(office, stripe, win, canopy, canopyTrim, colL, colR, island, pole, signBox);
+    // Fascia service sign + Tall cantilevered retro 1957 neon pylon sign!
+    const fasciaSignTex = getSignTexture('diner', 'SERVICE • TIRES', 'LUBRICATION • COLD SODA', 'AAA APPROVED');
+    const fasciaSign = new THREE.Mesh(
+      new THREE.BoxGeometry(7.2, 1.15, 0.16),
+      new THREE.MeshStandardMaterial({ map: fasciaSignTex, roughness: 0.3 })
+    );
+    fasciaSign.position.set(0, 4.78, 5.8);
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 8.2, 12), chrome);
+    pole.position.set(-8.6, 4.1, 6.2);
+    const gasSignTex = getSignTexture('diner', 'VALLEY RIM GAS', 'DINER • ICE COLD SODA', '1957 • OPEN 24 HRS');
+    const signBox = new THREE.Mesh(
+      new THREE.BoxGeometry(5.2, 2.0, 0.38),
+      new THREE.MeshStandardMaterial({ map: gasSignTex, emissive: 0x551810, emissiveIntensity: 0.65, roughness: 0.3 })
+    );
+    signBox.position.set(-8.6, 7.6, 6.2);
+
+    g.add(office, fascia, redBand, win, bayDoor, awning, canopy, canopyTrim, tubeLight, colL, colR, island, fasciaSign, pole, signBox);
     return g;
   }
 
@@ -212,20 +326,42 @@ export class LandmarksAndBuildings {
     const y = terrain.getHeight(x, z);
     g.position.set(x, y, z);
 
-    const adobeMat = new THREE.MeshStandardMaterial({ color: 0x9f6443, roughness: 0.96 });
-    const logMat = new THREE.MeshStandardMaterial({ color: 0x5c3c26, roughness: 0.92 });
+    const logMat = new THREE.MeshStandardMaterial({ map: getJuniperLogTexture(), roughness: 0.94 });
+    const adobeMat = new THREE.MeshStandardMaterial({ color: 0xa45e3d, roughness: 0.97 });
+    const blanketMat = new THREE.MeshStandardMaterial({ map: getNavajoRugTexture(0), side: THREE.DoubleSide, roughness: 0.92 });
+    const stoveMat = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.7, metalness: 0.6 });
 
-    // Traditional octagonal timber & red-earth hogan with domed roof and east-facing doorway (+X)
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 2.2, 8), logMat);
-    wall.position.y = 1.1;
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.45, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.45), adobeMat);
+    // Grounded earthen plinth
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.4, 8), adobeMat);
+    base.position.y = -0.5;
+    g.add(base);
+
+    // Traditional octagonal stacked juniper-log hogan with red-earth corbeled dome & east-facing door (+X)
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.65, 2.25, 8), logMat);
+    wall.position.y = 1.12;
+    wall.castShadow = true;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.52, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.45), adobeMat);
     dome.position.y = 1.9;
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 1.2), logMat);
-    doorFrame.position.set(3.4, 0.85, 0);
-    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0x3a3634 }));
-    chimney.position.set(0, 4.9, 0);
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 1.35), logMat);
+    doorFrame.position.set(3.45, 0.9, 0);
+    const doorBlanket = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.55), blanketMat);
+    doorBlanket.rotation.y = Math.PI / 2;
+    doorBlanket.position.set(4.06, 0.85, 0);
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.0, 8), stoveMat);
+    chimney.position.set(0, 5.05, 0);
 
-    g.add(wall, dome, doorFrame, chimney);
+    // Adjacent timber shade ramada (traditional desert sun shelter)
+    for (const lx of [-2.0, 2.0]) {
+      for (const lz of [-1.4, 1.4]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.2, 6), logMat);
+        post.position.set(lx - 7.5, 1.1, lz + 4.2);
+        g.add(post);
+      }
+    }
+    const ramadaRoof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 3.4), logMat);
+    ramadaRoof.position.set(-7.5, 2.25, 4.2);
+
+    g.add(wall, dome, doorFrame, doorBlanket, chimney, ramadaRoof);
     return g;
   }
 
@@ -234,58 +370,166 @@ export class LandmarksAndBuildings {
     const y = terrain.getHeight(x, z);
     g.position.set(x, y, z);
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6e4d34, roughness: 0.92 });
-    // Rustic wooden split-rail corral & hitching post
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 1.2 - 0.6;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.5, 6), woodMat);
-      post.position.set(Math.cos(a) * 6.5, 0.75, Math.sin(a) * 6.5);
+    const woodMat = new THREE.MeshStandardMaterial({ map: getJuniperLogTexture(), roughness: 0.92 });
+    // Rustic wooden split-rail corral with horizontal rails
+    const count = 7;
+    const r = 6.5;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 1.4 - 0.7;
+      const px = Math.cos(a) * r;
+      const pz = Math.sin(a) * r;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.6, 6), woodMat);
+      post.position.set(px, 0.8, pz);
       g.add(post);
+      if (i < count - 1) {
+        const a2 = ((i + 1) / count) * Math.PI * 1.4 - 0.7;
+        const p2x = Math.cos(a2) * r;
+        const p2z = Math.sin(a2) * r;
+        const len = Math.hypot(p2x - px, p2z - pz);
+        for (const ry of [0.55, 1.15]) {
+          const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), woodMat);
+          rail.position.set((px + p2x) / 2, ry, (pz + p2z) / 2);
+          rail.rotation.z = Math.PI / 2;
+          rail.rotation.y = -Math.atan2(p2z - pz, p2x - px);
+          g.add(rail);
+        }
+      }
     }
-    const hitchBar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.2, 8), woodMat);
-    hitchBar.rotation.z = Math.PI / 2;
-    hitchBar.position.set(0, 1.15, 4.5);
-    const hL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.3, 6), woodMat);
-    hL.position.set(-1.9, 0.65, 4.5);
-    const hR = hL.clone();
-    hR.position.x = 1.9;
-    g.add(hitchBar, hL, hR);
+
+    // Routed wooden overlook plaque
+    const signTex = getSignTexture('overlook', "JOHN FORD'S POINT", 'ELEVATION 5,564 FT', 'NAVAJO TRIBAL LAND • 1957');
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 1.2, 0.12),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.78 })
+    );
+    board.position.set(0, 1.65, 5.2);
+    const spL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), woodMat);
+    spL.position.set(-1.1, 0.8, 5.2);
+    const spR = spL.clone();
+    spR.position.x = 1.1;
+    g.add(board, spL, spR);
     return g;
   }
 
   private buildHighwaySignposts(terrain: TerrainSystem): void {
-    // Place classic wooden US-163 mileposts along the paved highway
+    // Authentic 1957 black-and-white UTAH 47 / ARIZONA route shields along the paved highway
     const postMat = new THREE.MeshStandardMaterial({ color: 0x6b4b32, roughness: 0.9 });
-    const shieldMat = new THREE.MeshStandardMaterial({ color: 0xf4eee0, roughness: 0.5 });
+    const utahMat = new THREE.MeshStandardMaterial({ map: getRouteShieldTexture('UTAH', '47'), roughness: 0.45 });
+    const azMat = new THREE.MeshStandardMaterial({ map: getRouteShieldTexture('ARIZ', '163'), roughness: 0.45 });
+    const diamondMat = new THREE.MeshStandardMaterial({
+      map: getSignTexture('diamond', 'SOFT', 'SHOULDER'),
+      roughness: 0.42,
+    });
 
-    const pts: [number, number][] = [];
+    const pts: Array<[number, number, number]> = [];
     for (const way of terrain.roads.paved) {
-      for (let i = 0; i < way.points.length; i += 8) {
+      for (let i = 0; i < way.points.length - 1; i += 8) {
         const [x, z] = way.points[i];
+        const [nx, nz] = way.points[i + 1];
         if (Math.hypot(x, z) < terrain.meta.perimeterRadiusM - 300) {
-          pts.push([x, z]);
+          pts.push([x, z, Math.atan2(nx - x, nz - z)]);
         }
       }
     }
-    const count = Math.min(pts.length, 90);
-    const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 6), postMat, count);
-    const shields = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.62, 0.06), shieldMat, count);
+
+    const postGeo = new THREE.CylinderGeometry(0.075, 0.09, 2.5, 6);
+    const shieldGeo = new THREE.BoxGeometry(0.68, 0.78, 0.06);
+    const count = Math.min(pts.length, 64);
+    const posts = new THREE.InstancedMesh(postGeo, postMat, count);
     const dummy = new THREE.Object3D();
 
     for (let i = 0; i < count; i++) {
-      const [x, z] = pts[i];
-      const ox = x + 9.5;
-      const oz = z + 9.5;
+      const [x, z, yaw] = pts[i];
+      const rx = -Math.cos(yaw);
+      const rz = Math.sin(yaw);
+      const ox = x + rx * 7.2;
+      const oz = z + rz * 7.2;
       const y = terrain.getHeight(ox, oz);
-      dummy.position.set(ox, y + 1.1, oz);
-      dummy.rotation.set(0, i * 0.7, 0);
+
+      dummy.position.set(ox, y + 1.25, oz);
+      dummy.rotation.set(0, yaw, 0);
       dummy.updateMatrix();
       posts.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(ox, y + 1.95, oz);
-      dummy.updateMatrix();
-      shields.setMatrixAt(i, dummy.matrix);
+      // Authentic shield / diamond signs on individual planes facing oncoming drivers
+      const isDiamond = i % 4 === 2;
+      const isNorth = oz < -(37.0 - terrain.meta.centerLat) * 111320;
+      const signMesh = new THREE.Mesh(
+        isDiamond ? new THREE.BoxGeometry(0.68, 0.68, 0.05) : shieldGeo,
+        isDiamond ? diamondMat : isNorth ? utahMat : azMat
+      );
+      signMesh.position.set(ox, y + 2.25, oz);
+      signMesh.rotation.y = yaw + Math.PI;
+      if (isDiamond) signMesh.rotation.z = Math.PI / 4;
+      this.group.add(signMesh);
     }
-    this.group.add(posts, shields);
+    this.group.add(posts);
+  }
+
+  /** Classic 1957 roadside Burma-Shave rhyme signs & weathered wooden highway telegraph poles */
+  private buildBurmaShaveAndUtilityPoles(terrain: TerrainSystem): void {
+    const spawn = terrain.getScenicSpawn();
+    const rx = -spawn.roadDir.z;
+    const rz = spawn.roadDir.x;
+    const yaw = spawn.yaw;
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3e27, roughness: 0.92 });
+
+    // Classic 5-board 1957 Burma-Shave series along the right shoulder just ahead of the Gas Station!
+    const rhymes: Array<[string, string]> = [
+      ['FLYING SAUCERS', 'IN THE SKY'],
+      ['KEEP YOUR EYES', 'ON US-163'],
+      ['OFF-ROAD ROCKS', 'WILL POP A TIRE'],
+      ['WITH ONLY', 'ONE SPARE LEFT'],
+      ['BURMA-SHAVE', '1957'],
+    ];
+    rhymes.forEach(([l1, l2], idx) => {
+      const dist = 105 + idx * 32;
+      const sx = spawn.pos.x + spawn.roadDir.x * dist + rx * 6.8;
+      const sz = spawn.pos.z + spawn.roadDir.z * dist + rz * 6.8;
+      const sy = terrain.getHeight(sx, sz);
+
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 2.2, 6), woodMat);
+      post.position.set(sx, sy + 1.1, sz);
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.85, 0.08),
+        new THREE.MeshStandardMaterial({ map: getSignTexture('burma', l1, l2), roughness: 0.55 })
+      );
+      board.position.set(sx, sy + 1.95, sz);
+      board.rotation.y = yaw + Math.PI;
+      this.group.add(post, board);
+    });
+
+    // Wooden desert telegraph/power poles with crossarms running parallel along the highway!
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x26221e, transparent: true, opacity: 0.72 });
+    const prevTops: Array<[THREE.Vector3, THREE.Vector3]> = [];
+    for (let i = -2; i <= 14; i++) {
+      const dist = i * 55;
+      const px = spawn.pos.x + spawn.roadDir.x * dist - rx * 11.5;
+      const pz = spawn.pos.z + spawn.roadDir.z * dist - rz * 11.5;
+      const py = terrain.getHeight(px, pz);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 8.8, 7), woodMat);
+      pole.position.set(px, py + 4.3, pz);
+      const crossarm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.14), woodMat);
+      crossarm.position.set(px, py + 8.1, pz);
+      crossarm.rotation.y = yaw;
+      this.group.add(pole, crossarm);
+
+      const offX = rx * 0.95;
+      const offZ = rz * 0.95;
+      const insL = new THREE.Vector3(px - offX, py + 8.2, pz - offZ);
+      const insR = new THREE.Vector3(px + offX, py + 8.2, pz + offZ);
+      if (prevTops.length > 0) {
+        const [pL, pR] = prevTops[prevTops.length - 1];
+        for (const [a, b] of [[pL, insL], [pR, insR]]) {
+          const mid = a.clone().lerp(b, 0.5);
+          mid.y -= 0.75; // authentic catenary sag
+          const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+          const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(8));
+          this.group.add(new THREE.Line(geo, wireMat));
+        }
+      }
+      prevTops.push([insL, insR]);
+    }
   }
 }
